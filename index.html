@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="src/styles/globals.css">
     <link rel="stylesheet" href="src/styles.css">
     <link rel="stylesheet" href="src/index.css">
+    <script src="src/paws.js" defer></script>
 </head>
 <body>
     <!-- Navigation -->
@@ -29,6 +30,7 @@
                 <button class="btn btn-logout" id="logoutBtn" style="display: none;">Log Out</button>
                 <button class="btn btn-admin" id="adminPanelBtn" style="display:none;">Admin Panel</button>
                 <span id="userDisplay" style="display: none; margin-left:12px;">Hi, <strong id="userName"></strong></span>
+                
             </div>
         </div>
     </nav>
@@ -115,7 +117,7 @@
                 <ul>
                     <li>Email: info@cupetph.com</li>
                     <li>Phone: +63 123 456 7890</li>
-                    <li>Address: Manila, Philippines</li>
+                    <li>Address: Tacloban City</li>
                 </ul>
             </div>
             <div class="footer-section">
@@ -261,17 +263,19 @@
     </div>
 
     <!-- Message Modal (used for success/error/info messages) -->
-    <div id="messageModal" class="modal">
+    <div id="messageModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="messageModalTitle" aria-describedby="messageModalText">
         <div class="modal-content">
             <span class="close" data-modal="messageModal">&times;</span>
             <h2 id="messageModalTitle" style="display:none;margin-bottom:8px;color:var(--dark-color);"></h2>
             <p id="messageModalText" style="color:#333;line-height:1.6;margin-top:8px;"></p>
-            <div style="text-align:right;margin-top:16px;">
-                <button class="btn" id="messageModalOk">OK</button>
+            <div style="text-align:right;margin-top:16px;" class="modal-actions">
+                <button class="btn" id="messageModalCancel" style="display:none;">Cancel</button>
+                <button class="btn btn-primary" id="messageModalOk">OK</button>
             </div>
         </div>
     </div>
 
     <script src="src/script.js" defer></script>
+    
 </body>
 </html>

@@ -7,17 +7,19 @@
     <link rel="stylesheet" href="src/styles/globals.css">
     <link rel="stylesheet" href="src/styles.css">
     <link rel="stylesheet" href="src/index.css">
+    <script src="src/paws.js" defer></script>
 </head>
 <body>
     <nav class="navbar">
         <div class="container nav-container">
             <div class="logo">
-                <div class="logo-placeholder">LOGO</div>
+                <img src="img\cupet-logo.png" alt="" class="logo-placeholder">
                 <span class="brand-name">CuPet PH — Admin</span>
             </div>
             <div class="auth-buttons">
                 <a href="index.html" class="btn">View Site</a>
                 <button class="btn" id="adminLogout">Log Out</button>
+                
             </div>
         </div>
     </nav>
@@ -26,11 +28,54 @@
         <div class="container">
             <h2 class="section-title">Manage Available Pets</h2>
             <p class="section-subtitle">Add or remove pets available for adoption.</p>
-            <div style="margin:20px 0;text-align:right;">
-                <button class="btn btn-primary" id="openAddPet">Add Pet</button>
+            <div style="margin:20px 0; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                <div>
+                    <button class="btn btn-primary" id="openAddPet">Add Pet</button>
+                </div>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <label style="font-weight:600;margin-right:8px;">View:</label>
+                    <div id="viewToggle" role="tablist" aria-label="View toggle">
+                        <button class="btn" id="viewGrid">Grid</button>
+                        <button class="btn btn-primary" id="viewTable">List</button>
+                    </div>
+                </div>
             </div>
 
-            <div id="adminPetsGrid" class="pets-grid"></div>
+            <div id="adminPetsGrid" class="pets-grid" style="display:none;margin-top:16px;"></div>
+
+            <div class="table-wrap" style="margin-top:12px;">
+                <table id="adminPetsTable" class="admin-pets-table">
+                    <thead>
+                        <tr>
+                            <th>Image</th>
+                            <th>Name</th>
+                            <th>Breed</th>
+                            <th>Age</th>
+                            <th>Gender</th>
+                            <th>Status</th>
+                            <th>Adopted</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- rows injected here -->
+                    </tbody>
+                </table>
+            </div>
+
+            <section style="margin-top:28px;">
+                <h3>Users & Applications</h3>
+                <div class="table-wrap">
+                    <table id="adminUsersTable" class="admin-pets-table">
+                        <thead>
+                            <tr><th>Name</th><th>Email</th><th>Role</th><th>Applications</th><th>Actions</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td colspan="5">Loading users...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
         </div>
     </section>
 
@@ -106,13 +151,34 @@
     </div>
 
     <!-- Message Modal -->
-    <div id="messageModal" class="modal">
+    <div id="messageModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="messageModalTitle" aria-describedby="messageModalText">
         <div class="modal-content">
             <span class="close" data-modal="messageModal">&times;</span>
             <h2 id="messageModalTitle" style="display:none;margin-bottom:8px;color:var(--dark-color);"></h2>
             <p id="messageModalText" style="color:#333;line-height:1.6;margin-top:8px;"></p>
-            <div style="text-align:right;margin-top:16px;">
-                <button class="btn" id="messageModalOk">OK</button>
+            <div style="text-align:right;margin-top:16px;" class="modal-actions">
+                <button class="btn" id="messageModalCancel" style="display:none;">Cancel</button>
+                <button class="btn btn-primary" id="messageModalOk">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- User Details Modal -->
+    <div id="userModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="userModalTitle">
+        <div class="modal-content modal-large">
+            <span class="close" data-modal="userModal">&times;</span>
+            <h2 id="userModalTitle">User Details</h2>
+            <div id="userModalBody">
+                <p><strong>Name:</strong> <span id="userName"></span></p>
+                <p><strong>Email:</strong> <span id="userEmail"></span></p>
+                <p><strong>Role:</strong> <span id="userRole"></span></p>
+                <h4>Applications</h4>
+                <div id="userApplications">
+                    <p>No applications found.</p>
+                </div>
+            </div>
+            <div style="text-align:right;margin-top:16px;" class="modal-actions">
+                <button class="btn" data-modal="userModal">Close</button>
             </div>
         </div>
     </div>

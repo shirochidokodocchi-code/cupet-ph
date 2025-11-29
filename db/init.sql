@@ -44,3 +44,32 @@ CREATE TABLE IF NOT EXISTS `pets` (
 
 -- Example admin insertion (generate password hash via PHP):
 -- INSERT INTO `users` (`full_name`,`email`,`password_hash`,`is_admin`) VALUES ('Admin User','admin@example.com','<PASSWORD_HASH_FROM_PHP>',1);
+
+-- Applications table: stores adoption applications submitted by users for pets
+-- This schema matches the Adoption Application Form on the public site.
+CREATE TABLE IF NOT EXISTS `applications` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id` INT UNSIGNED DEFAULT NULL,
+  `pet_id` INT UNSIGNED DEFAULT NULL,
+  `pet_name` VARCHAR(255) DEFAULT NULL,
+  `adopter_name` VARCHAR(255) NOT NULL,
+  `adopter_email` VARCHAR(255) NOT NULL,
+  `adopter_phone` VARCHAR(50) DEFAULT NULL,
+  `adopter_age` INT DEFAULT NULL,
+  `adopter_address` TEXT DEFAULT NULL,
+  `housing_type` VARCHAR(50) DEFAULT NULL,
+  `has_pets` TINYINT(1) DEFAULT 0,
+  `experience` TEXT DEFAULT NULL,
+  `reason` TEXT DEFAULT NULL,
+  `message` TEXT DEFAULT NULL,
+  `status` VARCHAR(50) DEFAULT 'pending',
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_user` (`user_id`),
+  KEY `idx_pet` (`pet_id`),
+  CONSTRAINT `fk_app_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Example application row (for testing):
+-- INSERT INTO `applications` (user_id, pet_id, pet_name, adopter_name, adopter_email, adopter_phone, adopter_age, adopter_address, housing_type, has_pets, experience, reason, message, status) 
+-- VALUES (1, NULL, 'Test Pet', 'Juan Dela Cruz', 'juan@example.com', '+639123456789', 30, 'Barangay 1, Tacloban City', 'house', 1, 'I have owned dogs for 10 years', 'I want a companion and to save a life', 'I have a fenced yard', 'pending');

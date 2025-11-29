@@ -294,6 +294,10 @@ function showMessage(message, title = '', autoCloseMs = 0) {
     openModal('messageModal');
     okBtn.focus();
 
+    // hide cancel if present (single-OK message)
+    const cancelBtn = document.getElementById('messageModalCancel');
+    if (cancelBtn) cancelBtn.style.display = 'none';
+
     // OK button closes the modal
     okBtn.onclick = function() {
         closeModal('messageModal');
@@ -307,16 +311,53 @@ function showMessage(message, title = '', autoCloseMs = 0) {
 }
 
 function openModal(modalId) {
-    document.getElementById(modalId).classList.add('active');
+    const el = document.getElementById(modalId);
+    if (!el) return;
+    el.classList.add('active');
+    trapFocus(el);
 }
 
 function closeModal(modalId) {
-    document.getElementById(modalId).classList.remove('active');
+    const el = document.getElementById(modalId);
+    if (!el) return;
+    el.classList.remove('active');
+    releaseFocus();
 }
 
 function closeAllModals() {
     const modals = document.querySelectorAll('.modal');
     modals.forEach(modal => modal.classList.remove('active'));
+}
+
+// Focus trap helpers (simple implementation)
+let _lastFocusedEl = null;
+let _trapHandler = null;
+function trapFocus(modalEl) {
+    releaseFocus();
+    _lastFocusedEl = document.activeElement;
+    const focusable = modalEl.querySelectorAll('a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])');
+    const nodes = Array.prototype.slice.call(focusable);
+    if (nodes.length === 0) return;
+    const first = nodes[0];
+    const last = nodes[nodes.length - 1];
+    _trapHandler = function(e) {
+        if (e.key === 'Tab') {
+            if (e.shiftKey) {
+                if (document.activeElement === first) { e.preventDefault(); last.focus(); }
+            } else {
+                if (document.activeElement === last) { e.preventDefault(); first.focus(); }
+            }
+        } else if (e.key === 'Escape') {
+            modalEl.classList.remove('active');
+            releaseFocus();
+        }
+    };
+    document.addEventListener('keydown', _trapHandler);
+}
+
+function releaseFocus() {
+    if (_trapHandler) { document.removeEventListener('keydown', _trapHandler); _trapHandler = null; }
+    if (_lastFocusedEl) { try { _lastFocusedEl.focus(); } catch(e){} _lastFocusedEl = null; }
 }
 
 // Auth Handlers

@@ -26,7 +26,7 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !$password) {
     exit;
 }
 
-$stmt = $mysqli->prepare('SELECT id, full_name, password_hash FROM users WHERE email = ? LIMIT 1');
+$stmt = $mysqli->prepare('SELECT id, full_name, password_hash, is_admin FROM users WHERE email = ? LIMIT 1');
 $stmt->bind_param('s', $email);
 $stmt->execute();
 $stmt->store_result();
@@ -35,7 +35,7 @@ if ($stmt->num_rows === 0) {
     echo json_encode(['error' => 'Invalid credentials']);
     exit;
 }
-$stmt->bind_result($id, $full_name, $password_hash);
+    $stmt->bind_result($id, $full_name, $password_hash, $is_admin);
 $stmt->fetch();
 
 if (!password_verify($password, $password_hash)) {
@@ -48,6 +48,8 @@ if (!password_verify($password, $password_hash)) {
 session_regenerate_id(true);
 $_SESSION['user_id'] = $id;
 $_SESSION['user_name'] = $full_name;
+// store admin flag in session for server-side checks
+$_SESSION['is_admin'] = !empty($is_admin) ? 1 : 0;
 
 // Update last_login
 $update = $mysqli->prepare('UPDATE users SET last_login = NOW() WHERE id = ?');
@@ -55,7 +57,7 @@ $update->bind_param('i', $id);
 $update->execute();
 $update->close();
 
-echo json_encode(['success' => true, 'user' => ['id' => $id, 'full_name' => $full_name]]);
+echo json_encode(['success' => true, 'user' => ['id' => $id, 'full_name' => $full_name, 'is_admin' => !empty($is_admin) ? 1 : 0]]);
 
 $stmt->close();
 $mysqli->close();

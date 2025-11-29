@@ -1,5 +1,6 @@
 // Pet Data
-const availablePets = [
+// Default static list used as a fallback when the server is unavailable (file:// or fetch failure).
+let availablePets = [
     {
         id: 1,
         name: "Max",
@@ -80,29 +81,7 @@ const availablePets = [
     }
 ];
 
-const rehomedPets = [
-    {
-        id: 101,
-        name: "Charlie",
-        type: "Dog",
-        image: "https://images.unsplash.com/photo-1633722715463-d30f4f325e24?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxnb2xkZW4lMjByZXRyaWV2ZXJ8ZW58MXx8fHwxNzY0MjYyNzUwfDA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral",
-        adoptedDate: "2024"
-    },
-    {
-        id: 102,
-        name: "Mittens",
-        type: "Cat",
-        image: "https://images.unsplash.com/photo-1702914954859-f037fc75b760?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxjdXRlJTIwY2F0JTIwcG9ydHJhaXR8ZW58MXx8fHwxNzY0Mjg1NTU1fDA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral",
-        adoptedDate: "2024"
-    },
-    {
-        id: 103,
-        name: "Rocky",
-        type: "Dog",
-        image: "https://images.unsplash.com/photo-1554235386-82e08c80c3ef?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxjdXRlJTIwZG9nJTIwcG9ydHJhaXR8ZW58MXx8fHwxNzY0MjUwNDQ0fDA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral",
-        adoptedDate: "2023"
-    }
-];
+let rehomedPets = [];
 
 // State Management
 let isLoggedIn = false;
@@ -124,7 +103,6 @@ let selectedPetForAdoption = null;
 // Initialize
 document.addEventListener('DOMContentLoaded', function() {
     loadPets();
-    loadRehomedPets();
     setupModalHandlers();
     setupAuthHandlers();
     if (isFileProtocol) {
@@ -142,26 +120,62 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // Load Available Pets
-function loadPets() {
+async function loadPets() {
     const petsGrid = document.getElementById('petsGrid');
     petsGrid.innerHTML = '';
-    
+
+    // Try to fetch available pets from server when running on HTTP.
+    if (!isFileProtocol) {
+        try {
+            const res = await fetch(API_ROOT + 'pets.php', { credentials: 'include' });
+                if (res.ok) {
+                const json = await res.json().catch(() => null);
+                if (json && json.success && Array.isArray(json.pets)) {
+                    // Split into available vs rehomed based on status
+                    const fetched = json.pets.map(p => ({
+                        id: Number(p.id),
+                        name: p.name,
+                        type: p.type,
+                        breed: p.breed,
+                        age: p.age,
+                        gender: p.gender,
+                        size: p.size,
+                        image: p.image || '',
+                        description: p.description || '',
+                        vaccinated: p.vaccinated || '',
+                        neutered: p.neutered || '',
+                        status: p.status || 'available',
+                        adopted_date: p.adopted_date || null
+                    }));
+                    availablePets = fetched.filter(p => p.status !== 'rehomed');
+                    rehomedPets = fetched.filter(p => p.status === 'rehomed');
+                }
+            }
+        } catch (e) {
+            // ignore and fall back to static data
+            console.warn('Could not fetch pets from server, using fallback data.', e);
+        }
+    }
+
+    // Render whatever is currently in availablePets (either fetched or fallback)
     availablePets.forEach(pet => {
         const petCard = document.createElement('div');
         petCard.className = 'pet-card';
         petCard.innerHTML = `
             <div class="pet-image-wrapper">
-                <img src="${pet.image}" alt="${pet.name}" class="pet-image">
+                <img src="${pet.image || ''}" alt="${pet.name}" class="pet-image">
             </div>
             <div class="pet-info">
                 <h3>${pet.name}</h3>
-                <p>${pet.breed}</p>
-                <span class="pet-badge">${pet.age} • ${pet.gender}</span>
+                <p>${pet.breed || ''}</p>
+                <span class="pet-badge">${pet.age || ''} • ${pet.gender || ''}</span>
             </div>
         `;
         petCard.addEventListener('click', () => showPetProfile(pet));
         petsGrid.appendChild(petCard);
     });
+    // After rendering available pets, render rehomed pets that were populated from the fetch
+    try { loadRehomedPets(); } catch (e) { /* ignore */ }
 }
 
 // Load Rehomed Pets
@@ -179,7 +193,7 @@ function loadRehomedPets() {
             <div class="pet-info">
                 <h3>${pet.name}</h3>
                 <p>${pet.type}</p>
-                <span class="pet-badge rehomed-badge">Rehomed ${pet.adoptedDate}</span>
+                <span class="pet-badge rehomed-badge">Rehomed${pet.adopted_date ? ' ' + pet.adopted_date : ''}</span>
             </div>
         `;
         rehomedGrid.appendChild(petCard);
@@ -202,6 +216,10 @@ function showPetProfile(pet) {
                     <span>${pet.type}</span>
                     <span>${pet.breed}</span>
                     <span>${pet.gender}</span>
+                </div>
+                <div style="margin-bottom:12px;">
+                    <strong>Status:</strong> <span id="petStatusDisplay">${pet.status ? capitalize(pet.status) : 'Unknown'}</span>
+                    ${pet.adopted_date ? `<div><small>Adopted on: ${pet.adopted_date}</small></div>` : ''}
                 </div>
                 <div class="pet-description">
                     <p>${pet.description}</p>
@@ -306,6 +324,7 @@ function setupAuthHandlers() {
     const loginBtn = document.getElementById('loginBtn');
     const signupBtn = document.getElementById('signupBtn');
     const logoutBtn = document.getElementById('logoutBtn');
+    const adminPanelBtn = document.getElementById('adminPanelBtn');
     const switchToSignup = document.getElementById('switchToSignup');
     const switchToLogin = document.getElementById('switchToLogin');
     
@@ -318,6 +337,7 @@ function setupAuthHandlers() {
         });
     signupBtn.addEventListener('click', () => openModal('signupModal'));
     logoutBtn.addEventListener('click', handleLogout);
+    if (adminPanelBtn) adminPanelBtn.addEventListener('click', () => { window.location.href = 'admin.html'; });
     
     switchToSignup.addEventListener('click', (e) => {
         e.preventDefault();
@@ -383,6 +403,11 @@ function showFormError(elementId, message) {
     el.style.display = 'block';
 }
 
+function capitalize(s) {
+    if (!s) return '';
+    return String(s).charAt(0).toUpperCase() + String(s).slice(1);
+}
+
 function clearFormError(elementId) {
     const el = document.getElementById(elementId);
     if (!el) return;
@@ -427,12 +452,17 @@ async function handleLogin(email, password) {
         const { status, ok, body } = await postJSON('login.php', { email, password });
         if (ok && body.success) {
             isLoggedIn = true;
-            currentUser = { email: email, name: body.user.full_name || email.split('@')[0], id: body.user.id };
+            currentUser = { email: email, name: body.user.full_name || email.split('@')[0], id: body.user.id, is_admin: body.user.is_admin ? true : false };
             updateUIForAuth();
             closeAllModals();
             document.getElementById('loginForm').reset();
             // Welcome message (use modal instead of alert)
             showMessage(`Welcome, ${currentUser.name}!`, 'Welcome');
+            // If user is admin, redirect to admin UI
+            if (currentUser.is_admin) {
+                // small delay so message is visible
+                setTimeout(() => { window.location.href = 'admin.html'; }, 600);
+            }
         } else {
             showFormError('loginError', body.error || 'Login failed');
         }
@@ -461,9 +491,17 @@ function updateUIForAuth() {
         document.getElementById('logoutBtn').style.display = 'block';
         const display = document.getElementById('userDisplay');
         const nameEl = document.getElementById('userName');
+        const adminBtn = document.getElementById('adminPanelBtn');
         if (display && nameEl) {
             nameEl.textContent = currentUser && currentUser.name ? currentUser.name : '';
             display.style.display = 'inline-block';
+        }
+        if (adminBtn) {
+            if (currentUser && currentUser.is_admin) {
+                adminBtn.style.display = 'inline-block';
+            } else {
+                adminBtn.style.display = 'none';
+            }
         }
     } else {
         document.getElementById('loginBtn').style.display = 'block';
@@ -471,6 +509,8 @@ function updateUIForAuth() {
         document.getElementById('logoutBtn').style.display = 'none';
         const display = document.getElementById('userDisplay');
         if (display) display.style.display = 'none';
+        const adminBtn = document.getElementById('adminPanelBtn');
+        if (adminBtn) adminBtn.style.display = 'none';
     }
 }
 
@@ -496,7 +536,7 @@ async function checkSession() {
         if (res.ok) {
             const body = await res.json();
             isLoggedIn = true;
-            currentUser = { id: body.user.id, name: body.user.full_name };
+            currentUser = { id: body.user.id, name: body.user.full_name, is_admin: body.user.is_admin ? true : false };
         } else {
             isLoggedIn = false;
             currentUser = null;

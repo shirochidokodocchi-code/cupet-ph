@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS `applications` (
   `reason` TEXT DEFAULT NULL,
   `message` TEXT DEFAULT NULL,
   `status` VARCHAR(50) DEFAULT 'pending',
+  `notified` TINYINT(1) DEFAULT 0,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   KEY `idx_user` (`user_id`),

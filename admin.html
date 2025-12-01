@@ -18,6 +18,9 @@
             </div>
             <div class="auth-buttons">
                 <a href="index.html" class="btn">View Site</a>
+                <button class="btn" id="adminNotifBtn" style="position:relative;display:none;margin-right:8px;">
+                    🔔 <span id="adminNotifCount" style="display:none;position:absolute;top:-6px;right:-6px;background:#e74c3c;color:#fff;border-radius:12px;padding:2px 6px;font-size:12px;">0</span>
+                </button>
                 <button class="btn" id="adminLogout">Log Out</button>
                 
             </div>
@@ -39,6 +42,10 @@
                         <button class="btn btn-primary" id="viewTable">List</button>
                     </div>
                 </div>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:8px;">
+                <input id="petSearch" placeholder="Search pets..." style="padding:8px;border-radius:6px;border:1px solid #ddd;min-width:220px;">
             </div>
 
             <div id="adminPetsGrid" class="pets-grid" style="display:none;margin-top:16px;"></div>
@@ -64,14 +71,33 @@
             </div>
 
             <section style="margin-top:28px;">
-                <h3>Users & Applications</h3>
+                <h3>Users</h3>
+                <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:8px;">
+                    <input id="usersSearch" placeholder="Search users..." style="padding:8px;border-radius:6px;border:1px solid #ddd;min-width:220px;">
+                </div>
                 <div class="table-wrap">
                     <table id="adminUsersTable" class="admin-pets-table">
+                            <thead>
+                                <tr><th>Name</th><th>Email</th><th>Role</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td colspan="3">Loading users...</td></tr>
+                            </tbody>
+                        </table>
+                </div>
+            </section>
+            <section style="margin-top:28px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <h3 id="applicationsHeading">All Applications</h3>
+                    <input id="appsSearch" placeholder="Search applications..." style="padding:8px;border-radius:6px;border:1px solid #ddd;min-width:220px;">
+                </div>
+                <div class="table-wrap">
+                    <table id="adminApplicationsTable" class="admin-pets-table">
                         <thead>
-                            <tr><th>Name</th><th>Email</th><th>Role</th><th>Applications</th><th>Actions</th></tr>
+                            <tr><th>Submitted</th><th>Pet</th><th>Applicant</th><th>Email</th><th>Status</th><th>Actions</th></tr>
                         </thead>
                         <tbody>
-                            <tr><td colspan="5">Loading users...</td></tr>
+                            <tr><td colspan="6">Loading applications...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -172,13 +198,36 @@
                 <p><strong>Name:</strong> <span id="userName"></span></p>
                 <p><strong>Email:</strong> <span id="userEmail"></span></p>
                 <p><strong>Role:</strong> <span id="userRole"></span></p>
-                <h4>Applications</h4>
-                <div id="userApplications">
-                    <p>No applications found.</p>
-                </div>
+                <p style="margin-top:12px;color:#555;">Applications are managed in the <strong>All Applications</strong> table below.</p>
             </div>
             <div style="text-align:right;margin-top:16px;" class="modal-actions">
                 <button class="btn" data-modal="userModal">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Details Modal -->
+    <div id="applicationModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="applicationModalTitle">
+        <div class="modal-content modal-large">
+            <span class="close" data-modal="applicationModal">&times;</span>
+            <h2 id="applicationModalTitle">Application Details</h2>
+            <div id="applicationModalBody">
+                <div id="applicationDetails"></div>
+            </div>
+            <div style="text-align:right;margin-top:12px;" class="modal-actions">
+                <button class="btn" data-modal="applicationModal">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Notifications Modal -->
+    <div id="adminNotifModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="adminNotifTitle">
+        <div class="modal-content modal-medium">
+            <span class="close" data-modal="adminNotifModal">&times;</span>
+            <h3 id="adminNotifTitle">Pending Applications</h3>
+            <div id="adminNotifList" style="max-height:420px;overflow:auto;"></div>
+            <div style="text-align:right;margin-top:12px;" class="modal-actions">
+                <button class="btn" data-modal="adminNotifModal">Close</button>
             </div>
         </div>
     </div>

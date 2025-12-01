@@ -1,6 +1,13 @@
 // Admin JS for managing pets
 document.addEventListener('DOMContentLoaded', () => {
     setupModalHandlers();
+    // initialize table sorting and search UI
+    makeTableSortable('adminPetsTable');
+    makeTableSortable('adminUsersTable');
+    makeTableSortable('adminApplicationsTable');
+    initTableSearch('petSearch', 'adminPetsTable');
+    initTableSearch('usersSearch', 'adminUsersTable');
+    initTableSearch('appsSearch', 'adminApplicationsTable');
     document.getElementById('openAddPet').addEventListener('click', () => openModal('addPetModal'));
     document.getElementById('cancelAddPet').addEventListener('click', () => {
         document.getElementById('addPetForm').reset();
@@ -55,6 +62,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (isAdmin) {
             loadPets();
             loadUsers();
+            loadApplications();
+            // setup admin notifications (pending apps)
+            setupAdminNotifications();
         } else {
             showMessage('You must be an admin to access this page. Redirecting to the public site...','Access Denied');
             setTimeout(() => { window.location.href = 'index.html'; }, 1200);
@@ -62,12 +72,105 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
+// Load all applications for admin
+async function loadApplications() {
+    // loadApplications(optionalFilter) - if filter.user_id provided, will fetch applications for that user
+    const filter = arguments[0] || null;
+    const table = document.getElementById('adminApplicationsTable');
+    const tbody = table ? table.querySelector('tbody') : null;
+    if (tbody) tbody.innerHTML = '<tr><td colspan="6">Loading applications...</td></tr>';
+    // update heading based on filter
+    const heading = document.getElementById('applicationsHeading');
+    if (heading) {
+        if (filter && filter.userName) heading.textContent = 'Applications for ' + filter.userName;
+        else heading.textContent = 'All Applications';
+    }
+    try {
+        const res = await fetch('server/applications.php', { credentials: 'include' });
+        if (!res.ok) {
+            if (tbody) tbody.innerHTML = '<tr><td colspan="6">Failed to load applications.</td></tr>';
+            return;
+        }
+        const json = await res.json();
+        if (!json.success || !Array.isArray(json.applications)) {
+            if (tbody) tbody.innerHTML = `<tr><td colspan="6">${json.error || 'Failed to load applications.'}</td></tr>`;
+            return;
+        }
+        const apps = json.applications;
+        if (apps.length === 0) {
+            if (tbody) tbody.innerHTML = '<tr><td colspan="6">No applications found.</td></tr>';
+            return;
+        }
+        if (tbody) tbody.innerHTML = '';
+        apps.forEach(a => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${escapeHtml(a.created_at)}</td>
+                <td>${escapeHtml(a.pet_name || '-')}</td>
+                <td>${escapeHtml(a.adopter_name || a.adopter_name || '-')}</td>
+                <td>${escapeHtml(a.adopter_email || '-')}</td>
+                <td>${escapeHtml(a.status || 'pending')}</td>
+                <td class="td-actions">
+                    <button class="btn" data-app='${encodeURIComponent(JSON.stringify(a))}'>View</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+            const viewBtn = tr.querySelector('button[data-app]');
+            if (viewBtn) viewBtn.addEventListener('click', () => {
+                try {
+                    const app = JSON.parse(decodeURIComponent(viewBtn.getAttribute('data-app')));
+                    showApplicationDetails(app);
+                } catch (e) {
+                    createToast('Unable to parse application', 'error');
+                }
+            });
+            // Accept/Reject buttons moved inside the application modal for verification
+        });
+        // if filtered, provide a small clear filter button near the heading
+        if (filter && filter.user_id) {
+            let clear = document.getElementById('applicationsClearBtn');
+            if (!clear) {
+                clear = document.createElement('button');
+                clear.id = 'applicationsClearBtn';
+                clear.className = 'btn';
+                clear.style.marginLeft = '12px';
+                const h = document.getElementById('applicationsHeading');
+                if (h && h.parentNode) h.parentNode.insertBefore(clear, h.nextSibling);
+            }
+            clear.textContent = 'Clear filter';
+            clear.onclick = function() { loadApplications(); };
+        } else {
+            const existing = document.getElementById('applicationsClearBtn');
+            if (existing) existing.remove();
+        }
+    } catch (e) {
+        console.error(e);
+        if (tbody) tbody.innerHTML = '<tr><td colspan="6">Error loading applications.</td></tr>';
+    }
+}
+
 function setupModalHandlers() {
+    // Close controls: any element with class 'close' or a data-modal attribute will close that modal
     const closeButtons = document.querySelectorAll('.close');
     closeButtons.forEach(button => {
         button.addEventListener('click', function() {
             const modalId = this.getAttribute('data-modal');
-            document.getElementById(modalId).classList.remove('active');
+            if (modalId) {
+                const el = document.getElementById(modalId);
+                if (el) el.classList.remove('active');
+            }
+            releaseFocus();
+        });
+    });
+    const dataModalButtons = document.querySelectorAll('[data-modal]');
+    dataModalButtons.forEach(btn => {
+        // avoid double-binding the same element already handled above
+        if (btn.classList.contains('close')) return;
+        btn.addEventListener('click', function(e) {
+            const modalId = this.getAttribute('data-modal');
+            if (!modalId) return;
+            const el = document.getElementById(modalId);
+            if (el) el.classList.remove('active');
             releaseFocus();
         });
     });
@@ -333,21 +436,21 @@ async function deletePet(id) {
 async function loadUsers() {
     const table = document.getElementById('adminUsersTable');
     const tbody = table ? table.querySelector('tbody') : null;
-    if (tbody) tbody.innerHTML = '<tr><td colspan="5">Loading users...</td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="3">Loading users...</td></tr>';
     try {
         const res = await fetch('server/users.php', { credentials: 'include' });
         if (!res.ok) {
-            if (tbody) tbody.innerHTML = '<tr><td colspan="5">Users endpoint not available.</td></tr>';
+            if (tbody) tbody.innerHTML = '<tr><td colspan="3">Users endpoint not available.</td></tr>';
             return;
         }
         const json = await res.json();
         if (!json.success || !Array.isArray(json.users)) {
-            if (tbody) tbody.innerHTML = `<tr><td colspan="5">${json.error || 'Failed to load users.'}</td></tr>`;
+            if (tbody) tbody.innerHTML = `<tr><td colspan="3">${json.error || 'Failed to load users.'}</td></tr>`;
             return;
         }
         const users = json.users;
         if (users.length === 0) {
-            if (tbody) tbody.innerHTML = '<tr><td colspan="5">No users found.</td></tr>';
+            if (tbody) tbody.innerHTML = '<tr><td colspan="3">No users found.</td></tr>';
             return;
         }
         if (tbody) tbody.innerHTML = '';
@@ -357,41 +460,12 @@ async function loadUsers() {
                 <td>${escapeHtml(u.name || u.full_name || '')}</td>
                 <td>${escapeHtml(u.email || '')}</td>
                 <td>${u.is_admin ? 'Admin' : 'User'}</td>
-                <td>${u.application_count != null ? Number(u.application_count) : '-'}</td>
-                <td><button class="btn" data-user="${encodeURIComponent(JSON.stringify(u))}">View</button></td>
             `;
             tbody.appendChild(tr);
-            const viewBtn = tr.querySelector('button');
-            if (viewBtn) viewBtn.addEventListener('click', async () => {
-                try {
-                    const userSummary = JSON.parse(decodeURIComponent(viewBtn.getAttribute('data-user')));
-                    const uid = userSummary.id || userSummary.user_id || userSummary.id;
-                    if (uid) {
-                        // fetch full user details including applications
-                        const res = await fetch('server/users.php?user_id=' + encodeURIComponent(uid), { credentials: 'include' });
-                        if (!res.ok) {
-                            const txt = await res.text().catch(()=>'');
-                            showMessage('Failed to load user details: ' + (txt || res.statusText), 'Error');
-                            return;
-                        }
-                        const data = await res.json().catch(()=>null);
-                        if (!data || !data.success) {
-                            showMessage((data && data.error) ? data.error : 'Failed to load user details', 'Error');
-                            return;
-                        }
-                        showUserDetails(data.user);
-                    } else {
-                        showMessage('User id missing', 'Error');
-                    }
-                } catch (e) {
-                    console.error(e);
-                    showMessage('Unable to parse user data', 'Error');
-                }
-            });
         });
     } catch (e) {
         console.error(e);
-        if (tbody) tbody.innerHTML = '<tr><td colspan="5">Error loading users.</td></tr>';
+        if (tbody) tbody.innerHTML = '<tr><td colspan="3">Error loading users.</td></tr>';
     }
 }
 
@@ -401,50 +475,134 @@ function showUserDetails(user) {
     const nameEl = document.getElementById('userName');
     const emailEl = document.getElementById('userEmail');
     const roleEl = document.getElementById('userRole');
-    const appsEl = document.getElementById('userApplications');
     nameEl.textContent = user.name || user.full_name || '';
     nameEl.setAttribute('data-user-id', user.id || user.user_id || '');
     emailEl.textContent = user.email || '';
     roleEl.textContent = user.is_admin ? 'Admin' : 'User';
-    appsEl.innerHTML = '';
-    const apps = user.applications || user.apps || [];
-    if (!Array.isArray(apps) || apps.length === 0) {
-        appsEl.innerHTML = '<p>No applications found.</p>';
-    } else {
-        const list = document.createElement('div');
-        apps.forEach(a => {
-            const card = document.createElement('div');
-            card.style.padding = '10px';
-            card.style.borderBottom = '1px solid rgba(0,0,0,0.06)';
-            const petName = escapeHtml(a.pet_name || a.pet || 'Application');
-            const message = escapeHtml(a.message || a.note || '');
-            const status = escapeHtml(a.status || 'pending');
-            card.innerHTML = `
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
-                    <div>
-                        <strong>${petName}</strong>
-                        <div style="font-size:13px;color:#444;">${message}</div>
-                        <div style="font-size:12px;color:#666;margin-top:6px;">Status: <strong>${status}</strong></div>
-                    </div>
-                    <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;">
-                        ${a.id ? `<button class="btn btn-primary" data-app-id="${a.id}" data-action="accept">Accept</button>` : ''}
-                        ${a.id ? `<button class="btn" data-app-id="${a.id}" data-action="reject">Reject</button>` : ''}
-                        ${a.id ? `<button class="btn" data-app-id="${a.id}" data-action="review">Mark Reviewed</button>` : ''}
-                    </div>
-                </div>
-            `;
-            list.appendChild(card);
-            // wire up buttons
-            const accept = card.querySelector('button[data-action="accept"]');
-            const reject = card.querySelector('button[data-action="reject"]');
-            const review = card.querySelector('button[data-action="review"]');
-            if (accept) accept.addEventListener('click', () => updateApplicationStatus(accept.getAttribute('data-app-id'), 'accepted'));
-            if (reject) reject.addEventListener('click', () => updateApplicationStatus(reject.getAttribute('data-app-id'), 'rejected'));
-            if (review) review.addEventListener('click', () => updateApplicationStatus(review.getAttribute('data-app-id'), 'reviewed'));
-        });
-        appsEl.appendChild(list);
-    }
+    // per-user applications removed from this modal; manage applications in "All Applications"
     openModal('userModal');
+}
+
+function showApplicationDetails(a) {
+    if (!a) return;
+    const container = document.getElementById('applicationDetails');
+    if (!container) return;
+    const submitted = escapeHtml(a.created_at || '');
+    const petName = escapeHtml(a.pet_name || a.pet || '-');
+    const adopterName = escapeHtml(a.adopter_name || a.name || '-');
+    const adopterEmail = escapeHtml(a.adopter_email || a.email || '-');
+    const adopterPhone = escapeHtml(a.adopter_phone || '-');
+    const adopterAge = escapeHtml(a.adopter_age ? String(a.adopter_age) : '-');
+    const adopterAddress = escapeHtml(a.adopter_address || '-');
+    const housing = escapeHtml(a.housing_type || '-');
+    const hasPets = (a.has_pets === 1 || a.has_pets === '1' || a.has_pets === true) ? 'Yes' : 'No';
+    const experience = escapeHtml(a.experience || '-');
+    const reason = escapeHtml(a.reason || '-');
+    const message = escapeHtml(a.message || '-');
+    const status = escapeHtml(a.status || 'pending');
+    const notified = (a.notified === 1 || a.notified === '1') ? 'Yes' : 'No';
+
+    container.innerHTML = `
+        <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;">
+            <div style="flex:1;min-width:260px;">
+                <div style="font-size:13px;color:#666;margin-bottom:6px;">Submitted: <strong>${submitted}</strong></div>
+                <h3 style="margin:6px 0 10px 0;">${petName}</h3>
+                <p style="margin:6px 0;"><strong>Applicant:</strong> ${adopterName}</p>
+                <p style="margin:6px 0;"><strong>Email:</strong> ${adopterEmail}</p>
+                <p style="margin:6px 0;"><strong>Phone:</strong> ${adopterPhone}</p>
+                <p style="margin:6px 0;"><strong>Age:</strong> ${adopterAge}</p>
+                <p style="margin:6px 0;"><strong>Address:</strong> ${adopterAddress}</p>
+                <p style="margin:6px 0;"><strong>Housing:</strong> ${housing} &nbsp;|&nbsp; <strong>Has other pets:</strong> ${hasPets}</p>
+            </div>
+            <div style="flex:1;min-width:260px;">
+                <p style="margin:6px 0;"><strong>Experience:</strong><br>${experience}</p>
+                <p style="margin:6px 0;"><strong>Reason for adoption:</strong><br>${reason}</p>
+                <p style="margin:6px 0;"><strong>Message:</strong><br>${message}</p>
+                <p style="margin:6px 0;color:#555;"><strong>Status:</strong> ${status} &nbsp;|&nbsp; <strong>Notified:</strong> ${notified}</p>
+            </div>
+        </div>
+        <div style="text-align:right;margin-top:12px;">
+            ${a.id ? `<button class="btn btn-primary" id="app_accept_${a.id}" data-app-id="${a.id}" data-action="accept">Accept</button>` : ''}
+            ${a.id ? `<button class="btn" id="app_reject_${a.id}" data-app-id="${a.id}" data-action="reject">Reject</button>` : ''}
+            ${a.id ? `<button class="btn" id="app_review_${a.id}" data-app-id="${a.id}" data-action="review">Mark Reviewed</button>` : ''}
+        </div>
+    `;
+
+    // wire buttons
+    if (a.id) {
+        const acceptBtn = document.getElementById('app_accept_' + a.id);
+        const rejectBtn = document.getElementById('app_reject_' + a.id);
+        const reviewBtn = document.getElementById('app_review_' + a.id);
+        if (acceptBtn) acceptBtn.addEventListener('click', async () => { await updateApplicationStatus(a.id, 'accepted'); closeModal('applicationModal'); loadApplications(); });
+        if (rejectBtn) rejectBtn.addEventListener('click', async () => { await updateApplicationStatus(a.id, 'rejected'); closeModal('applicationModal'); loadApplications(); });
+        if (reviewBtn) reviewBtn.addEventListener('click', async () => { await updateApplicationStatus(a.id, 'reviewed'); closeModal('applicationModal'); loadApplications(); });
+    }
+
+    openModal('applicationModal');
+}
+
+// ---------------- Admin notifications (pending applications) -----------------
+async function fetchAdminNotifications() {
+    try {
+        const res = await fetch('server/applications.php?status=pending', { credentials: 'include' });
+        if (!res.ok) return [];
+        const json = await res.json().catch(()=>null);
+        if (!json || !json.success || !Array.isArray(json.applications)) return [];
+        const list = json.applications || [];
+        // update badge
+        const btn = document.getElementById('adminNotifBtn');
+        const badge = document.getElementById('adminNotifCount');
+        if (list.length > 0) {
+            if (btn) btn.style.display = '';
+            if (badge) { badge.style.display = ''; badge.textContent = String(list.length); }
+        } else {
+            if (badge) badge.style.display = 'none';
+            if (btn) btn.style.display = 'none';
+        }
+        // store for rendering
+        window.__admin_notifications = list;
+        return list;
+    } catch (e) {
+        console.error('fetchAdminNotifications', e);
+        return [];
+    }
+}
+
+function renderAdminNotifModal() {
+    const list = window.__admin_notifications || [];
+    const el = document.getElementById('adminNotifList');
+    if (!el) return;
+    el.innerHTML = '';
+    if (list.length === 0) { el.innerHTML = '<p>No pending applications.</p>'; return; }
+    list.forEach(a => {
+        const item = document.createElement('div');
+        item.style.padding = '10px';
+        item.style.borderBottom = '1px solid rgba(0,0,0,0.06)';
+        item.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><div style="flex:1"><strong>${escapeHtml(a.pet_name || 'Application')}</strong><div style="font-size:13px;color:#444;">${escapeHtml(a.adopter_name || '-')}&nbsp;•&nbsp;${escapeHtml(a.adopter_email || '')}</div><div style="font-size:12px;color:#666;">${escapeHtml(a.created_at || '')}</div></div><div style="flex:0"><button class="btn" data-app-id="${a.id}">View</button></div></div>`;
+        el.appendChild(item);
+        const btn = item.querySelector('button');
+        if (btn) btn.addEventListener('click', () => {
+            try {
+                showApplicationDetails(a);
+                closeModal('adminNotifModal');
+            } catch (e) { console.error(e); }
+        });
+    });
+}
+
+function setupAdminNotifications() {
+    const btn = document.getElementById('adminNotifBtn');
+    const modal = document.getElementById('adminNotifModal');
+    if (!btn || !modal) return;
+    btn.addEventListener('click', async () => {
+        await fetchAdminNotifications();
+        renderAdminNotifModal();
+        openModal('adminNotifModal');
+    });
+    // initial fetch
+    fetchAdminNotifications();
+    // poll every 20 seconds
+    setInterval(fetchAdminNotifications, 20000);
 }
 
 async function updateApplicationStatus(applicationId, status) {
@@ -457,24 +615,72 @@ async function updateApplicationStatus(applicationId, status) {
         });
         const json = await res.json();
         if (json.success) {
-            showMessage('Application updated', 'Success');
+            createToast('Application updated', 'success');
             // refresh users list and current user details
             await loadUsers();
-            // if still viewing same user, refresh detail view
-            // try to find user id from modal
             const uid = document.getElementById('userName') && document.getElementById('userName').getAttribute('data-user-id');
             if (uid) {
                 const resp = await fetch('server/users.php?user_id=' + encodeURIComponent(uid), { credentials: 'include' });
                 const d = await resp.json().catch(()=>null);
                 if (d && d.success) showUserDetails(d.user);
             }
+            // refresh admin notifications badge/list
+            if (typeof fetchAdminNotifications === 'function') fetchAdminNotifications();
         } else {
-            showMessage(json.error || 'Failed to update application', 'Error');
+            createToast(json.error || 'Failed to update application', 'error');
         }
     } catch (e) {
         console.error(e);
-        showMessage('Request failed', 'Error');
+        createToast('Request failed', 'error');
     }
+}
+
+// Simple toast notifier (bottom-right)
+function createToast(message, type = 'info', duration = 4000) {
+    let container = document.getElementById('toastContainer');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'toastContainer';
+        container.style.position = 'fixed';
+        container.style.right = '16px';
+        container.style.bottom = '16px';
+        container.style.display = 'flex';
+        container.style.flexDirection = 'column';
+        container.style.gap = '8px';
+        container.style.zIndex = '99999';
+        document.body.appendChild(container);
+    }
+    const toast = document.createElement('div');
+    toast.textContent = message;
+    toast.style.minWidth = '200px';
+    toast.style.maxWidth = '320px';
+    toast.style.padding = '10px 14px';
+    toast.style.borderRadius = '8px';
+    toast.style.boxShadow = '0 6px 18px rgba(0,0,0,0.12)';
+    toast.style.color = '#fff';
+    toast.style.fontSize = '14px';
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateY(8px)';
+    toast.style.transition = 'opacity 220ms ease, transform 220ms ease';
+    if (type === 'success') toast.style.background = '#27ae60';
+    else if (type === 'error') toast.style.background = '#e74c3c';
+    else if (type === 'warning') toast.style.background = '#f39c12';
+    else toast.style.background = '#34495e';
+
+    container.appendChild(toast);
+    // allow animation frame to trigger transition
+    requestAnimationFrame(() => {
+        toast.style.opacity = '1';
+        toast.style.transform = 'translateY(0)';
+    });
+    const hide = () => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => { try { container.removeChild(toast); } catch(e){} }, 300);
+    };
+    const timeout = setTimeout(hide, duration);
+    toast.addEventListener('click', () => { clearTimeout(timeout); hide(); });
+    return { hide };
 }
 
 async function handleLogout() {
@@ -544,4 +750,70 @@ function releaseFocus() {
         try { _lastFocusedBeforeModal.focus(); } catch (e) {}
         _lastFocusedBeforeModal = null;
     }
+}
+
+// ---------------------- Table sorting & searching helpers ----------------------
+function sortTableByColumn(table, columnIndex, asc = true) {
+    const tbody = table.tBodies[0];
+    if (!tbody) return;
+    const rows = Array.from(tbody.querySelectorAll('tr'));
+    rows.sort((a, b) => {
+        const aCell = a.children[columnIndex] ? a.children[columnIndex].textContent.trim() : '';
+        const bCell = b.children[columnIndex] ? b.children[columnIndex].textContent.trim() : '';
+        const aNum = parseFloat(aCell.replace(/[^0-9\.-]+/g, ''));
+        const bNum = parseFloat(bCell.replace(/[^0-9\.-]+/g, ''));
+        if (!isNaN(aNum) && !isNaN(bNum)) {
+            return asc ? aNum - bNum : bNum - aNum;
+        }
+        return asc ? aCell.localeCompare(bCell, undefined, { numeric: true, sensitivity: 'base' }) : bCell.localeCompare(aCell, undefined, { numeric: true, sensitivity: 'base' });
+    });
+    rows.forEach(r => tbody.appendChild(r));
+}
+
+function makeTableSortable(tableId) {
+    const table = document.getElementById(tableId);
+    if (!table) return;
+    const thead = table.querySelector('thead');
+    if (!thead) return;
+    const ths = thead.querySelectorAll('th');
+    ths.forEach((th, idx) => {
+        th.style.cursor = 'pointer';
+        th.title = 'Click to sort';
+        th.addEventListener('click', () => {
+            // toggle sort direction
+            const current = th.getAttribute('data-sort') || 'none';
+            const asc = current !== 'asc';
+            // clear other headers and remove existing indicators
+            ths.forEach(h => {
+                h.removeAttribute('data-sort');
+                const old = h.querySelector('.sort-indicator');
+                if (old) old.remove();
+            });
+            th.setAttribute('data-sort', asc ? 'asc' : 'desc');
+            // perform sort
+            sortTableByColumn(table, idx, asc);
+            // add visual indicator
+            const indicator = document.createElement('span');
+            indicator.className = 'sort-indicator';
+            indicator.textContent = asc ? ' ▲' : ' ▼';
+            indicator.style.fontSize = '12px';
+            indicator.style.marginLeft = '6px';
+            indicator.style.color = '#666';
+            th.appendChild(indicator);
+        });
+    });
+}
+
+function initTableSearch(inputId, tableId) {
+    const input = document.getElementById(inputId);
+    const table = document.getElementById(tableId);
+    if (!input || !table) return;
+    input.addEventListener('input', () => {
+        const q = input.value.trim().toLowerCase();
+        const rows = table.querySelectorAll('tbody tr');
+        rows.forEach(r => {
+            const text = r.textContent.toLowerCase();
+            r.style.display = text.indexOf(q) !== -1 ? '' : 'none';
+        });
+    });
 }

@@ -48,7 +48,7 @@ if ($method === 'GET') {
         // include applications if table exists
         $user['applications'] = [];
         if (has_applications_table($mysqli)) {
-            $stmt = $mysqli->prepare('SELECT id, user_id, pet_id, pet_name, message, status, created_at FROM applications WHERE user_id = ? ORDER BY created_at DESC');
+            $stmt = $mysqli->prepare('SELECT id, user_id, pet_id, pet_name, adopter_name, adopter_email, adopter_phone, adopter_age, adopter_address, housing_type, has_pets, experience, reason, message, status, created_at FROM applications WHERE user_id = ? ORDER BY created_at DESC');
             $stmt->bind_param('i', $user_id);
             $stmt->execute();
             $res = $stmt->get_result();

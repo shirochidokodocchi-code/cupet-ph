@@ -25,6 +25,9 @@
                 <li><a href="#contact">Contact</a></li>
             </ul>
             <div class="auth-buttons">
+                <button class="btn" id="notifBtn" style="position:relative;display:none;margin-right:8px;">
+                    🔔 <span id="notifCount" style="position:absolute;top:-6px;right:-6px;background:#e53935;color:white;border-radius:999px;padding:2px 6px;font-size:12px;display:none;">0</span>
+                </button>
                 <button class="btn btn-login" id="loginBtn">Log In</button>
                 <button class="btn btn-signup" id="signupBtn">Sign Up</button>
                 <button class="btn btn-logout" id="logoutBtn" style="display: none;">Log Out</button>
@@ -271,6 +274,21 @@
             <div style="text-align:right;margin-top:16px;" class="modal-actions">
                 <button class="btn" id="messageModalCancel" style="display:none;">Cancel</button>
                 <button class="btn btn-primary" id="messageModalOk">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notifications Modal -->
+    <div id="notifModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="notifModalTitle">
+        <div class="modal-content modal-large">
+            <span class="close" data-modal="notifModal">&times;</span>
+            <h2 id="notifModalTitle">Notifications</h2>
+            <div id="notifList" style="max-height:60vh;overflow:auto;padding-top:8px;">
+                <p>No new notifications.</p>
+            </div>
+            <div style="text-align:right;margin-top:12px;">
+                <button class="btn" id="notifMarkAll">Mark All Read</button>
+                <button class="btn btn-primary" data-modal="notifModal">Close</button>
             </div>
         </div>
     </div>

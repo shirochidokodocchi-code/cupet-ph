@@ -504,6 +504,8 @@ async function handleLogin(email, password) {
                 // small delay so message is visible
                 setTimeout(() => { window.location.href = 'admin.html'; }, 600);
             }
+                // fetch notifications for user
+                if (typeof fetchNotifications === 'function') fetchNotifications();
         } else {
             showFormError('loginError', body.error || 'Login failed');
         }
@@ -608,13 +610,121 @@ function setupAdoptionForm() {
             reason: document.getElementById('reason').value
         };
         
-        console.log('Adoption Application Submitted:', formData);
-        
-        closeAllModals();
-        showMessage(`Thank you for your interest in adopting ${formData.petName}! Our team will review your application and contact you within 2-3 business days.`, 'Application Received');
-        
-        // Reset form
-        this.reset();
-        selectedPetForAdoption = null;
+        // submit to server
+        (async () => {
+            try {
+                const payload = {
+                    action: 'create',
+                    petId: formData.petId ? Number(formData.petId) : null,
+                    petName: formData.petName || '',
+                    name: formData.name || '',
+                    email: formData.email || '',
+                    phone: formData.phone || '',
+                    age: formData.age ? Number(formData.age) : null,
+                    address: formData.address || '',
+                    housingType: formData.housingType || '',
+                    hasPets: formData.hasPets || 'no',
+                    experience: formData.experience || '',
+                    reason: formData.reason || ''
+                };
+                const { ok, body } = await postJSON('applications.php', payload);
+                if (ok && body.success) {
+                    closeAllModals();
+                    showMessage(`Thank you for your interest in adopting ${payload.petName}! Your application was submitted.`, 'Application Received');
+                    // reset form
+                    this.reset();
+                    selectedPetForAdoption = null;
+                    // optionally refresh notifications for the user
+                    if (typeof fetchNotifications === 'function') fetchNotifications();
+                } else {
+                    showMessage(body.error || 'Failed to submit application', 'Error');
+                }
+            } catch (err) {
+                console.error(err);
+                showMessage('Failed to submit application (network error)', 'Error');
+            }
+        })();
     });
 }
+
+// Notifications: fetch and show badge
+async function fetchNotifications() {
+    if (!currentUser) return;
+    try {
+        const res = await fetch(API_ROOT + 'notifications.php', { credentials: 'include' });
+        if (!res.ok) return;
+        const json = await res.json().catch(()=>null);
+        if (!json || !json.success) return;
+        const list = json.notifications || [];
+        const btn = document.getElementById('notifBtn');
+        const badge = document.getElementById('notifCount');
+        if (list.length > 0) {
+            if (btn) btn.style.display = '';
+            if (badge) { badge.style.display = ''; badge.textContent = String(list.length); }
+            // store the latest notifications in memory for modal rendering
+            window.__cupet_notifications = list;
+        } else {
+            if (badge) badge.style.display = 'none';
+            if (btn) btn.style.display = 'none';
+            window.__cupet_notifications = [];
+        }
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+function renderNotificationsModal() {
+    const list = window.__cupet_notifications || [];
+    const el = document.getElementById('notifList');
+    if (!el) return;
+    el.innerHTML = '';
+    if (list.length === 0) {
+        el.innerHTML = '<p>No new notifications.</p>';
+        return;
+    }
+    list.forEach(n => {
+        const item = document.createElement('div');
+        item.style.padding = '10px';
+        item.style.borderBottom = '1px solid rgba(0,0,0,0.06)';
+        item.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;"><div><strong>${n.pet_name || 'Application'}</strong><div style="font-size:13px;color:#444;">Status: ${n.status}</div><div style="font-size:12px;color:#666;">${n.created_at}</div></div><div><button class="btn" data-app-id="${n.id}">Mark Read</button></div></div>`;
+        el.appendChild(item);
+        const btn = item.querySelector('button');
+        if (btn) btn.addEventListener('click', async () => {
+            try {
+                const res = await postJSON('notifications.php', { action: 'mark_seen', application_id: Number(btn.getAttribute('data-app-id')) });
+                if (res.ok && res.body.success) {
+                    // remove from local list
+                    window.__cupet_notifications = (window.__cupet_notifications || []).filter(x => x.id !== Number(btn.getAttribute('data-app-id')));
+                    renderNotificationsModal();
+                    fetchNotifications();
+                } else {
+                    showMessage(res.body.error || 'Failed to mark notification', 'Error');
+                }
+            } catch (e) { console.error(e); }
+        });
+    });
+}
+
+// hook notification button and mark all
+document.addEventListener('DOMContentLoaded', () => {
+    const notifBtn = document.getElementById('notifBtn');
+    if (notifBtn) notifBtn.addEventListener('click', () => {
+        renderNotificationsModal();
+        openModal('notifModal');
+    });
+    const markAll = document.getElementById('notifMarkAll');
+    if (markAll) markAll.addEventListener('click', async () => {
+        try {
+            const res = await postJSON('notifications.php', { action: 'mark_all' });
+            if (res.ok && res.body.success) {
+                window.__cupet_notifications = [];
+                renderNotificationsModal();
+                fetchNotifications();
+            } else {
+                showMessage(res.body.error || 'Failed to mark all', 'Error');
+            }
+        } catch (e) { console.error(e); }
+    });
+    // fetch notifications after session check completes (small delay)
+    setTimeout(() => { if (currentUser) fetchNotifications(); }, 400);
+});

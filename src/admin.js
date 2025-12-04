@@ -817,3 +817,4 @@ function initTableSearch(inputId, tableId) {
         });
     });
 }
+}}}

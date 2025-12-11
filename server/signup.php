@@ -18,8 +18,6 @@ $input = json_decode(file_get_contents('php://input'), true);
 $full_name = trim($input['full_name'] ?? '');
 $email = trim($input['email'] ?? '');
 $password = $input['password'] ?? '';
-$phone = trim($input['phone'] ?? '');
-$address = trim($input['address'] ?? '');
 
 if (!$full_name || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 6) {
     http_response_code(400);
@@ -41,13 +39,14 @@ $stmt->close();
 
 $password_hash = password_hash($password, PASSWORD_DEFAULT);
 
-$stmt = $mysqli->prepare('INSERT INTO users (full_name, email, password_hash, phone, address) VALUES (?, ?, ?, ?, ?)');
+// Insert only the required columns (phone/address are optional and not collected from signup form)
+$stmt = $mysqli->prepare('INSERT INTO users (full_name, email, password_hash) VALUES (?, ?, ?)');
 if (!$stmt) {
     http_response_code(500);
     echo json_encode(['error' => 'Prepare failed']);
     exit;
 }
-$stmt->bind_param('sssss', $full_name, $email, $password_hash, $phone, $address);
+$stmt->bind_param('sss', $full_name, $email, $password_hash);
 if ($stmt->execute()) {
     http_response_code(201);
     echo json_encode(['success' => true, 'message' => 'User registered']);

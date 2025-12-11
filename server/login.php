@@ -2,6 +2,21 @@
 header('Content-Type: application/json; charset=utf-8');
 // Simple login endpoint for XAMPP (MySQL). Place this in your htdocs or project folder.
 
+// Ensure session cookie is set for the full site path and is HTTP-only. Set SameSite to Lax for compatibility.
+if (PHP_VERSION_ID >= 70300) {
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'domain' => '',
+        'secure' => isset($_SERVER['HTTPS']) && ($_SERVER['HTTPS'] === 'on' || $_SERVER['HTTPS'] === 1),
+        'httponly' => true,
+        'samesite' => 'Lax'
+    ]);
+} else {
+    // older PHP: set path and httponly
+    session_set_cookie_params(0, '/', '', isset($_SERVER['HTTPS']) && ($_SERVER['HTTPS'] === 'on' || $_SERVER['HTTPS'] === 1), true);
+    // SameSite cannot be set portably on very old PHP versions
+}
 session_start();
 
 $dbHost = '127.0.0.1';

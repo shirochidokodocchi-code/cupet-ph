@@ -417,8 +417,9 @@ function setupAuthHandlers() {
         const email = document.getElementById('signupEmail').value.trim();
         const password = document.getElementById('signupPassword').value;
         const confirmPassword = document.getElementById('signupConfirmPassword').value;
-        const phone = document.getElementById('signupPhone') ? document.getElementById('signupPhone').value.trim() : '';
-        const address = document.getElementById('signupAddress') ? document.getElementById('signupAddress').value.trim() : '';
+        // phone/address removed from signup form
+        const phone = '';
+        const address = '';
 
         if (!name || !email || !password) {
             showFormError('signupError', 'Please fill required fields: name, email, password.');
@@ -435,7 +436,7 @@ function setupAuthHandlers() {
                 return;
             }
 
-        handleSignup(name, email, password, phone, address);
+        handleSignup(name, email, password);
     });
 }
 

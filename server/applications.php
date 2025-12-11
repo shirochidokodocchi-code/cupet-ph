@@ -112,14 +112,14 @@ if ($action === 'update_status') {
 
         if ($pet_id) {
             if ($status === 'accepted') {
-                // set pet status to adoption in process (stored as 'pending')
-                $upd = $mysqli->prepare("UPDATE pets SET status = 'pending' WHERE id = ?");
+                // set pet status to adopted and record adopted date
+                $upd = $mysqli->prepare("UPDATE pets SET status = 'adopted', adopted_date = CURDATE() WHERE id = ?");
                 $upd->bind_param('i', $pet_id);
                 if (!$upd->execute()) throw new Exception('Failed to update pet status');
                 $upd->close();
             } elseif ($status === 'rejected' || $status === 'reviewed') {
-                // return pet to available
-                $upd = $mysqli->prepare("UPDATE pets SET status = 'available' WHERE id = ?");
+                // return pet to available and clear adopted date
+                $upd = $mysqli->prepare("UPDATE pets SET status = 'available', adopted_date = NULL WHERE id = ?");
                 $upd->bind_param('i', $pet_id);
                 if (!$upd->execute()) throw new Exception('Failed to update pet status');
                 $upd->close();

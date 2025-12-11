@@ -254,6 +254,8 @@ function openAdoptionForm(petId) {
     document.getElementById('selectedPetId').value = petId;
     
     closeAllModals();
+    // Prefill adoption form inputs from user profile when available
+    try { applyUserProfileToAdoptionForm(); } catch(e){}
     openModal('adoptionFormModal');
 }
 
@@ -492,20 +494,26 @@ async function handleLogin(email, password) {
     try {
         const { status, ok, body } = await postJSON('login.php', { email, password });
         if (ok && body.success) {
-            isLoggedIn = true;
-            currentUser = { email: email, name: body.user.full_name || email.split('@')[0], id: body.user.id, is_admin: body.user.is_admin ? true : false };
-            updateUIForAuth();
+            // Refresh session/profile from server to get full profile fields
+            try {
+                await checkSession();
+            } catch (e) {
+                // fall back to minimal info if checkSession fails
+                isLoggedIn = true;
+                currentUser = { email: email, name: body.user.full_name || email.split('@')[0], id: body.user.id, is_admin: body.user.is_admin ? true : false, phone: body.user.phone || '', address: body.user.address || '' };
+            }
             closeAllModals();
             document.getElementById('loginForm').reset();
             // Welcome message (use modal instead of alert)
-            showMessage(`Welcome, ${currentUser.name}!`, 'Welcome');
+            showMessage(`Welcome, ${currentUser && currentUser.name ? currentUser.name : email.split('@')[0]}!`, 'Welcome');
             // If user is admin, redirect to admin UI
-            if (currentUser.is_admin) {
+            if (currentUser && currentUser.is_admin) {
                 // small delay so message is visible
                 setTimeout(() => { window.location.href = 'admin.html'; }, 600);
             }
-                // fetch notifications for user
-                if (typeof fetchNotifications === 'function') fetchNotifications();
+            if (typeof fetchNotifications === 'function') fetchNotifications();
+            // Prefill adoption form inputs from returned profile when possible
+            try { applyUserProfileToAdoptionForm(); } catch(e){}
         } else {
             showFormError('loginError', body.error || 'Login failed');
         }
@@ -524,6 +532,14 @@ async function handleLogout() {
     isLoggedIn = false;
     currentUser = null;
     updateUIForAuth();
+    // Clear user notifications and hide notification UI
+    try {
+        window.__cupet_notifications = [];
+        const btn = document.getElementById('notifBtn');
+        const badge = document.getElementById('notifCount');
+        if (badge) { badge.style.display = 'none'; badge.textContent = '' }
+        if (btn) btn.style.display = 'none';
+    } catch (e) { /* ignore */ }
     showMessage('You have been logged out successfully.', 'Logged Out');
 }
 
@@ -579,7 +595,7 @@ async function checkSession() {
         if (res.ok) {
             const body = await res.json();
             isLoggedIn = true;
-            currentUser = { id: body.user.id, name: body.user.full_name, is_admin: body.user.is_admin ? true : false };
+            currentUser = { id: body.user.id, name: body.user.full_name, is_admin: body.user.is_admin ? true : false, email: body.user.email || '', phone: body.user.phone || '', address: body.user.address || '' };
         } else {
             isLoggedIn = false;
             currentUser = null;
@@ -589,6 +605,8 @@ async function checkSession() {
         currentUser = null;
     }
     updateUIForAuth();
+    // If we have profile fields, apply them to the adoption form inputs so users see prefills
+    if (isLoggedIn) try { applyUserProfileToAdoptionForm(); } catch(e){}
 }
 
 // Adoption Form Handler
@@ -649,10 +667,24 @@ function setupAdoptionForm() {
 
 // Notifications: fetch and show badge
 async function fetchNotifications() {
-    if (!currentUser) return;
+    if (!currentUser) {
+        // ensure UI cleared when there is no current user
+        try { window.__cupet_notifications = []; const btn = document.getElementById('notifBtn'); const badge = document.getElementById('notifCount'); if (badge) badge.style.display = 'none'; if (btn) btn.style.display = 'none'; } catch(e){}
+        return;
+    }
     try {
         const res = await fetch(API_ROOT + 'notifications.php', { credentials: 'include' });
-        if (!res.ok) return;
+        if (!res.ok) {
+            // If session expired or user is unauthenticated, clear notifications UI
+            if (res.status === 401) {
+                window.__cupet_notifications = [];
+                const btn = document.getElementById('notifBtn');
+                const badge = document.getElementById('notifCount');
+                if (badge) badge.style.display = 'none';
+                if (btn) btn.style.display = 'none';
+            }
+            return;
+        }
         const json = await res.json().catch(()=>null);
         if (!json || !json.success) return;
         const list = json.notifications || [];
@@ -670,6 +702,23 @@ async function fetchNotifications() {
         }
     } catch (e) {
         console.error(e);
+    }
+}
+
+// Prefill adoption form inputs from the currently-logged-in user's profile when available
+function applyUserProfileToAdoptionForm() {
+    try {
+        if (!currentUser) return;
+        const nameEl = document.getElementById('adopterName');
+        const emailEl = document.getElementById('adopterEmail');
+        const phoneEl = document.getElementById('adopterPhone');
+        const addressEl = document.getElementById('adopterAddress');
+        if (nameEl && (!nameEl.value || nameEl.value.trim() === '')) nameEl.value = currentUser.name || '';
+        if (emailEl && (!emailEl.value || emailEl.value.trim() === '')) emailEl.value = currentUser.email || '';
+        if (phoneEl && (!phoneEl.value || phoneEl.value.trim() === '')) phoneEl.value = currentUser.phone || '';
+        if (addressEl && (!addressEl.value || addressEl.value.trim() === '')) addressEl.value = currentUser.address || '';
+    } catch (e) {
+        // ignore any DOM issues
     }
 }
 

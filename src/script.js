@@ -713,10 +713,11 @@ function applyUserProfileToAdoptionForm() {
         const emailEl = document.getElementById('adopterEmail');
         const phoneEl = document.getElementById('adopterPhone');
         const addressEl = document.getElementById('adopterAddress');
-        if (nameEl && (!nameEl.value || nameEl.value.trim() === '')) nameEl.value = currentUser.name || '';
-        if (emailEl && (!emailEl.value || emailEl.value.trim() === '')) emailEl.value = currentUser.email || '';
-        if (phoneEl && (!phoneEl.value || phoneEl.value.trim() === '')) phoneEl.value = currentUser.phone || '';
-        if (addressEl && (!addressEl.value || addressEl.value.trim() === '')) addressEl.value = currentUser.address || '';
+        // Overwrite fields so logged-in user's profile always appears in the form
+        if (nameEl) nameEl.value = currentUser.name || '';
+        if (emailEl) emailEl.value = currentUser.email || '';
+        if (phoneEl) phoneEl.value = currentUser.phone || '';
+        if (addressEl) addressEl.value = currentUser.address || '';
     } catch (e) {
         // ignore any DOM issues
     }

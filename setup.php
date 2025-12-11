@@ -19,7 +19,7 @@ echo "<head><title>Debug Login</title><style>
 </style></head>";
 echo "<body>";
 
-include('includes/db_connect.php');
+include('server/me.php');
 
 echo "<div class='card'>";
 echo "<h2>🔐 Debug Login System</h2>";

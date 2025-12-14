@@ -1,7 +1,5 @@
-// Admin JS for managing pets
 document.addEventListener('DOMContentLoaded', () => {
     setupModalHandlers();
-    // initialize table sorting and search UI
     makeTableSortable('adminPetsTable');
     makeTableSortable('adminUsersTable');
     makeTableSortable('adminApplicationsTable');
@@ -16,7 +14,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     document.getElementById('addPetForm').addEventListener('submit', handleAddPet);
     document.getElementById('adminLogout').addEventListener('click', handleLogout);
-    // message modal actions
     const messageOk = document.getElementById('messageModalOk');
     const messageCancel = document.getElementById('messageModalCancel');
     messageOk.addEventListener('click', () => {
@@ -31,8 +28,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const cb = messageCancelCallback; messageConfirmCallback = null; messageCancelCallback = null; cb();
         }
     });
-
-    // setup view toggle (grid / table)
     const viewGridBtn = document.getElementById('viewGrid');
     const viewTableBtn = document.getElementById('viewTable');
     function setView(v) {
@@ -57,13 +52,11 @@ document.addEventListener('DOMContentLoaded', () => {
         setView(saved);
     }
 
-    // Verify session and admin status before loading admin UI
     verifyAdminSession().then(isAdmin => {
         if (isAdmin) {
             loadPets();
             loadUsers();
             loadApplications();
-            // setup admin notifications (pending apps)
             setupAdminNotifications();
         } else {
             showMessage('You must be an admin to access this page. Redirecting to the public site...','Access Denied');
@@ -72,14 +65,11 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
-// Load all applications for admin
 async function loadApplications() {
-    // loadApplications(optionalFilter) - if filter.user_id provided, will fetch applications for that user
     const filter = arguments[0] || null;
     const table = document.getElementById('adminApplicationsTable');
     const tbody = table ? table.querySelector('tbody') : null;
     if (tbody) tbody.innerHTML = '<tr><td colspan="6">Loading applications...</td></tr>';
-    // update heading based on filter
     const heading = document.getElementById('applicationsHeading');
     if (heading) {
         if (filter && filter.userName) heading.textContent = 'Applications for ' + filter.userName;
@@ -124,9 +114,7 @@ async function loadApplications() {
                     createToast('Unable to parse application', 'error');
                 }
             });
-            // Accept/Reject buttons moved inside the application modal for verification
         });
-        // if filtered, provide a small clear filter button near the heading
         if (filter && filter.user_id) {
             let clear = document.getElementById('applicationsClearBtn');
             if (!clear) {
@@ -150,7 +138,6 @@ async function loadApplications() {
 }
 
 function setupModalHandlers() {
-    // Close controls: any element with class 'close' or a data-modal attribute will close that modal
     const closeButtons = document.querySelectorAll('.close');
     closeButtons.forEach(button => {
         button.addEventListener('click', function() {
@@ -164,7 +151,6 @@ function setupModalHandlers() {
     });
     const dataModalButtons = document.querySelectorAll('[data-modal]');
     dataModalButtons.forEach(btn => {
-        // avoid double-binding the same element already handled above
         if (btn.classList.contains('close')) return;
         btn.addEventListener('click', function(e) {
             const modalId = this.getAttribute('data-modal');
@@ -182,7 +168,6 @@ function setupModalHandlers() {
     });
 }
 
-// message modal callbacks
 let messageConfirmCallback = null;
 let messageCancelCallback = null;
 
@@ -202,7 +187,6 @@ function showConfirm(message, title = '', onConfirm = null, onCancel = null, opt
     cancelBtn.style.display = 'inline-block';
     messageConfirmCallback = onConfirm;
     messageCancelCallback = onCancel;
-    // apply destructive styling if requested
     if (options && options.danger) {
         okBtn.classList.add('btn-danger');
     } else {
@@ -227,11 +211,9 @@ function showMessage(message, title = '') {
         titleEl.textContent = '';
     }
     textEl.textContent = message;
-    // hide cancel when showing simple message
     if (cancelBtn) cancelBtn.style.display = 'none';
     messageConfirmCallback = null; messageCancelCallback = null;
     document.getElementById('messageModal').classList.add('active');
-    // ensure no destructive styling for plain messages
     okBtn.classList.remove('btn-danger');
     trapFocus(document.getElementById('messageModal'));
     okBtn.focus();
@@ -255,7 +237,6 @@ async function loadPets() {
             if (gridElEmpty) gridElEmpty.innerHTML = '<p>No pets found.</p>';
             return;
         }
-        // populate table
         if (tbody) tbody.innerHTML = '';
         pets.forEach(pet => {
             const tr = document.createElement('tr');
@@ -279,7 +260,6 @@ async function loadPets() {
             if (delBtn) delBtn.addEventListener('click', function() { deletePet(this.getAttribute('data-id')); });
         });
 
-        // populate grid view for admins (cards)
         const gridEl = document.getElementById('adminPetsGrid');
         if (gridEl) {
             gridEl.classList.add('admin');
@@ -309,14 +289,12 @@ async function loadPets() {
 }
 
 function openEditPet(petJson) {
-    // petJson is passed as an encoded JSON string, decode and parse
     let pet = petJson;
     if (typeof pet === 'string') {
         try { pet = JSON.parse(decodeURIComponent(pet)); } catch (e) { pet = null; }
     }
     if (!pet) return;
 
-    // populate form
     document.getElementById('editingPetId').value = pet.id || '';
     document.getElementById('petName').value = pet.name || '';
     document.getElementById('petType').value = pet.type || '';
@@ -331,7 +309,6 @@ function openEditPet(petJson) {
     document.getElementById('petStatus').value = pet.status || 'available';
     if (pet.adopted_date) document.getElementById('petAdoptedDate').value = pet.adopted_date;
 
-    // open modal and change submit button text
     openModal('addPetModal');
 }
 
@@ -345,7 +322,7 @@ async function verifyAdminSession() {
         const res = await fetch('server/me.php', { credentials: 'include' });
         if (!res.ok) return false;
         const json = await res.json().catch(() => null);
-        return json && json.success && json.user && json.user.is_admin;
+        return json && json.success && json.user && json.user.id && json.user.role === 'admin';
     } catch (e) {
         return false;
     }
@@ -365,7 +342,6 @@ async function handleAddPet(e) {
         vaccinated: document.getElementById('petVaccinated').value.trim(),
         neutered: document.getElementById('petNeutered').value.trim()
     };
-    // include status and adopted_date
     data.status = document.getElementById('petStatus').value;
     data.adopted_date = document.getElementById('petAdoptedDate').value || null;
 
@@ -373,7 +349,6 @@ async function handleAddPet(e) {
     try {
         let res;
         if (editingId) {
-            // update
             data.action = 'update';
             data.id = Number(editingId);
             res = await fetch('server/pets.php', {
@@ -428,11 +403,9 @@ async function deletePet(id) {
             showMessage('Delete request failed', 'Error');
         }
     }, () => {
-        // cancelled
     }, { danger: true });
 }
 
-// load users & their application counts (if server endpoint exists)
 async function loadUsers() {
     const table = document.getElementById('adminUsersTable');
     const tbody = table ? table.querySelector('tbody') : null;
@@ -459,7 +432,7 @@ async function loadUsers() {
             tr.innerHTML = `
                 <td>${escapeHtml(u.name || u.full_name || '')}</td>
                 <td>${escapeHtml(u.email || '')}</td>
-                <td>${u.is_admin ? 'Admin' : 'User'}</td>
+                <td>${u.role === 'admin' ? 'Admin' : 'User'}</td>
             `;
             tbody.appendChild(tr);
         });
@@ -478,8 +451,7 @@ function showUserDetails(user) {
     nameEl.textContent = user.name || user.full_name || '';
     nameEl.setAttribute('data-user-id', user.id || user.user_id || '');
     emailEl.textContent = user.email || '';
-    roleEl.textContent = user.is_admin ? 'Admin' : 'User';
-    // per-user applications removed from this modal; manage applications in "All Applications"
+    roleEl.textContent = user.role === 'admin' ? 'Admin' : 'User';
     openModal('userModal');
 }
 
@@ -527,8 +499,6 @@ function showApplicationDetails(a) {
             ${a.id ? `<button class="btn" id="app_review_${a.id}" data-app-id="${a.id}" data-action="review">Mark Reviewed</button>` : ''}
         </div>
     `;
-
-    // wire buttons
     if (a.id) {
         const acceptBtn = document.getElementById('app_accept_' + a.id);
         const rejectBtn = document.getElementById('app_reject_' + a.id);
@@ -541,7 +511,6 @@ function showApplicationDetails(a) {
     openModal('applicationModal');
 }
 
-// ---------------- Admin notifications (pending applications) -----------------
 async function fetchAdminNotifications() {
     try {
         const res = await fetch('server/applications.php?status=pending', { credentials: 'include' });
@@ -549,7 +518,6 @@ async function fetchAdminNotifications() {
         const json = await res.json().catch(()=>null);
         if (!json || !json.success || !Array.isArray(json.applications)) return [];
         const list = json.applications || [];
-        // update badge
         const btn = document.getElementById('adminNotifBtn');
         const badge = document.getElementById('adminNotifCount');
         if (list.length > 0) {
@@ -559,7 +527,6 @@ async function fetchAdminNotifications() {
             if (badge) badge.style.display = 'none';
             if (btn) btn.style.display = 'none';
         }
-        // store for rendering
         window.__admin_notifications = list;
         return list;
     } catch (e) {
@@ -599,9 +566,9 @@ function setupAdminNotifications() {
         renderAdminNotifModal();
         openModal('adminNotifModal');
     });
-    // initial fetch
+
     fetchAdminNotifications();
-    // poll every 20 seconds
+
     setInterval(fetchAdminNotifications, 20000);
 }
 
@@ -616,7 +583,6 @@ async function updateApplicationStatus(applicationId, status) {
         const json = await res.json();
         if (json.success) {
             createToast('Application updated', 'success');
-            // refresh users list and current user details
             await loadUsers();
             const uid = document.getElementById('userName') && document.getElementById('userName').getAttribute('data-user-id');
             if (uid) {
@@ -624,7 +590,6 @@ async function updateApplicationStatus(applicationId, status) {
                 const d = await resp.json().catch(()=>null);
                 if (d && d.success) showUserDetails(d.user);
             }
-            // refresh admin notifications badge/list
             if (typeof fetchAdminNotifications === 'function') fetchAdminNotifications();
         } else {
             createToast(json.error || 'Failed to update application', 'error');
@@ -635,7 +600,6 @@ async function updateApplicationStatus(applicationId, status) {
     }
 }
 
-// Simple toast notifier (bottom-right)
 function createToast(message, type = 'info', duration = 4000) {
     let container = document.getElementById('toastContainer');
     if (!container) {
@@ -668,7 +632,6 @@ function createToast(message, type = 'info', duration = 4000) {
     else toast.style.background = '#34495e';
 
     container.appendChild(toast);
-    // allow animation frame to trigger transition
     requestAnimationFrame(() => {
         toast.style.opacity = '1';
         toast.style.transform = 'translateY(0)';
@@ -703,14 +666,12 @@ function closeModal(id) {
     if (!el) return;
     el.classList.remove('active');
     releaseFocus();
-    // remove destructive styling from message modal OK button when closing
     const ok = document.getElementById('messageModalOk');
     if (ok) ok.classList.remove('btn-danger');
     const cancelBtn = document.getElementById('messageModalCancel');
     if (cancelBtn) cancelBtn.style.display = 'none';
 }
 
-// Focus trap implementation for accessibility
 let _lastFocusedBeforeModal = null;
 let _focusTrapHandler = null;
 function trapFocus(modalEl) {
@@ -733,7 +694,6 @@ function trapFocus(modalEl) {
                 }
             }
         } else if (e.key === 'Escape') {
-            // close the modal on Escape
             modalEl.classList.remove('active');
             releaseFocus();
         }
@@ -752,7 +712,6 @@ function releaseFocus() {
     }
 }
 
-// ---------------------- Table sorting & searching helpers ----------------------
 function sortTableByColumn(table, columnIndex, asc = true) {
     const tbody = table.tBodies[0];
     if (!tbody) return;
@@ -780,19 +739,15 @@ function makeTableSortable(tableId) {
         th.style.cursor = 'pointer';
         th.title = 'Click to sort';
         th.addEventListener('click', () => {
-            // toggle sort direction
             const current = th.getAttribute('data-sort') || 'none';
             const asc = current !== 'asc';
-            // clear other headers and remove existing indicators
             ths.forEach(h => {
                 h.removeAttribute('data-sort');
                 const old = h.querySelector('.sort-indicator');
                 if (old) old.remove();
             });
             th.setAttribute('data-sort', asc ? 'asc' : 'desc');
-            // perform sort
             sortTableByColumn(table, idx, asc);
-            // add visual indicator
             const indicator = document.createElement('span');
             indicator.className = 'sort-indicator';
             indicator.textContent = asc ? ' ▲' : ' ▼';

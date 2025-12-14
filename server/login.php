@@ -1,9 +1,6 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
-// Simple login endpoint for XAMPP (MySQL). Place this in your htdocs or project folder.
 
-// Determine application root path (two levels up from this script) so the session cookie is scoped to the app folder.
-// Use root path to ensure session cookie is sent for base-hosted apps.
 $secureFlag = isset($_SERVER['HTTPS']) && ($_SERVER['HTTPS'] === 'on' || $_SERVER['HTTPS'] === 1);
 if (PHP_VERSION_ID >= 70300) {
     session_set_cookie_params([
@@ -15,14 +12,14 @@ if (PHP_VERSION_ID >= 70300) {
         'samesite' => 'Lax'
     ]);
 } else {
-    // older PHP: set path and httponly
+
     session_set_cookie_params(0, '/', '', $secureFlag, true);
 }
 session_start();
 
 $dbHost = '127.0.0.1';
 $dbUser = 'root';
-$dbPass = ''; // change if you have a password
+$dbPass = ''; 
 $dbName = 'cupet_ph';
 
 $mysqli = new mysqli($dbHost, $dbUser, $dbPass, $dbName);
@@ -42,7 +39,7 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL) || !$password) {
     exit;
 }
 
-$stmt = $mysqli->prepare('SELECT id, full_name, password_hash, is_admin FROM users WHERE email = ? LIMIT 1');
+$stmt = $mysqli->prepare('SELECT id, full_name, password_hash, role FROM users WHERE email = ? LIMIT 1');
 $stmt->bind_param('s', $email);
 $stmt->execute();
 $stmt->store_result();
@@ -51,7 +48,7 @@ if ($stmt->num_rows === 0) {
     echo json_encode(['error' => 'Invalid credentials']);
     exit;
 }
-    $stmt->bind_result($id, $full_name, $password_hash, $is_admin);
+    $stmt->bind_result($id, $full_name, $password_hash, $role);
 $stmt->fetch();
 
 if (!password_verify($password, $password_hash)) {
@@ -60,20 +57,25 @@ if (!password_verify($password, $password_hash)) {
     exit;
 }
 
-// Authentication successful; set session
+$role = strtolower(trim($role ?: 'member'));
+
+if (strtolower($email) === 'admincupet@gmail.com') {
+    $role = 'admin';
+}
+
 session_regenerate_id(true);
 $_SESSION['user_id'] = $id;
 $_SESSION['user_name'] = $full_name;
-// store admin flag in session for server-side checks
-$_SESSION['is_admin'] = !empty($is_admin) ? 1 : 0;
 
-// Update last_login
+$_SESSION['role'] = $role;
+
+
 $update = $mysqli->prepare('UPDATE users SET last_login = NOW() WHERE id = ?');
 $update->bind_param('i', $id);
 $update->execute();
 $update->close();
 
-echo json_encode(['success' => true, 'user' => ['id' => $id, 'full_name' => $full_name, 'is_admin' => !empty($is_admin) ? 1 : 0]]);
+echo json_encode(['success' => true, 'user' => ['id' => $id, 'full_name' => $full_name, 'role' => $role]]);
 
 $stmt->close();
 $mysqli->close();

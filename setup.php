@@ -1,6 +1,4 @@
 <?php
-// filepath: c:\xampp\htdocs\Oxygym\debug-login.php
-
 session_start();
 
 echo "<!DOCTYPE html>";
@@ -27,7 +25,6 @@ echo "<p>Session ID: <code>" . session_id() . "</code></p>";
 echo "<p>PHP Version: <code>" . phpversion() . "</code></p>";
 echo "</div>";
 
-// Check database connection
 echo "<div class='card'>";
 echo "<h2>📊 Database Status</h2>";
 if ($conn->connect_error) {
@@ -35,7 +32,6 @@ if ($conn->connect_error) {
 } else {
     echo "<p class='success'>✅ Connected to database</p>";
     
-    // Check users table
     $result = $conn->query("SELECT COUNT(*) as count FROM users");
     $count = $result->fetch_assoc()['count'];
     echo "<p>Total users in database: <strong>$count</strong></p>";
@@ -59,7 +55,6 @@ if ($conn->connect_error) {
 }
 echo "</div>";
 
-// Test login form
 echo "<div class='card'>";
 echo "<h2>🧪 Test Login</h2>";
 echo "<form method='POST'>";
@@ -75,7 +70,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     echo "<hr>";
     echo "<h3>Testing: $username</h3>";
     
-    // Query user
     $stmt = $conn->prepare("SELECT User_ID, Username, Password_Hash, Role FROM users WHERE Username = ? LIMIT 1");
     $stmt->bind_param("s", $username);
     $stmt->execute();
@@ -89,7 +83,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         echo "<p>Role: <strong>{$user['Role']}</strong></p>";
         echo "<p>Password Hash: <code>" . substr($user['Password_Hash'], 0, 30) . "...</code></p>";
         
-        // Test password
         if (password_verify($password, $user['Password_Hash'])) {
             echo "<p class='success'>✅ Password verified!</p>";
             echo "<p><a href='/Oxygym/api/Login.php'>Try actual login →</a></p>";
@@ -104,7 +97,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 echo "</div>";
 
-// Check error log
 echo "<div class='card'>";
 echo "<h2>📋 Recent Error Log</h2>";
 $logFile = 'C:\\xampp\\apache\\logs\\error.log';

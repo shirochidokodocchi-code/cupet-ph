@@ -833,6 +833,21 @@ body {
   outline: none;
 }
 
+/* Use green highlight for focused inputs */
+.form-group input:focus, .form-group textarea:focus, .form-group select:focus {
+  border-color: #AFE1AF;
+  box-shadow: 0 0 0 4px rgba(175,225,175,0.16);
+}
+
+/* Keep focus green even when the browser considers the field :invalid (we only use .input-invalid for errors) */
+.form-group input:focus:invalid, .form-group textarea:focus:invalid, .form-group select:focus:invalid {
+  border-color: #AFE1AF !important;
+  box-shadow: 0 0 0 4px rgba(175,225,175,0.16) !important;
+}
+
+/* Green for input-invalid class */
+.input-invalid { border-color: #c04646 !important; box-shadow: 0 0 0 4px rgba(192,70,70,0.08) !important; }
+
 .form-switch {
   text-align: center;
   color: var(--text-color);
@@ -974,8 +989,6 @@ body {
   --sidebar-border: oklch(.922 0 0);
   --sidebar-ring: oklch(.708 0 0);
 }
-
-/* Removed theme toggles; site uses static tokens from src/styles.css */
 
 html {
   font-size: var(--font-size);

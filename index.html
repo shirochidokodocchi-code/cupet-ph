@@ -10,7 +10,6 @@
     <script src="src/paws.js" defer></script>
 </head>
 <body>
-    <!-- Navigation -->
     <nav class="navbar">
         <div class="container nav-container">
             <div class="logo">
@@ -32,15 +31,15 @@
                 <button class="btn btn-signup" id="signupBtn">Sign Up</button>
                 <button class="btn btn-logout" id="logoutBtn" style="display: none;">Log Out</button>
                 <button class="btn btn-admin" id="adminPanelBtn" style="display:none;">Admin Panel</button>
-                <span id="userDisplay" style="display: none; margin-left:12px;">Hi, <strong id="userName"></strong></span>
+                <button id="profileBtn" class="profile-btn" style="display:none; margin-left:8px; border:none; background:transparent; padding:0;">
+                    <div id="avatarCircle" class="avatar-circle" aria-hidden="true"></div>
+                </button>
                 
             </div>
         </div>
     </nav>
 
-    <!-- Hero Section -->
     <section id="home" class="hero">
-        <!-- Hero background image placed in HTML to ensure correct loading and sizing -->
         <img class="hero-bg-img" src="img\hero-section-bg.jpg" alt="">
         <div class="container hero-container">
             <div class="hero-content">
@@ -51,7 +50,6 @@
         </div>
     </section>
 
-    <!-- About Us Section -->
     <section id="about" class="about">
         <div class="container">
             <h2 class="section-title">About CuPet PH</h2>
@@ -75,28 +73,23 @@
         </div>
     </section>
 
-    <!-- Pet Showcase Section -->
     <section id="pets" class="pets">
         <div class="container">
             <h2 class="section-title">Available Pets</h2>
             <div class="pets-grid" id="petsGrid">
-                <!-- Pets will be dynamically loaded here -->
             </div>
         </div>
     </section>
 
-    <!-- Rehomed Pets Section -->
     <section id="rehomed" class="rehomed">
         <div class="container">
             <h2 class="section-title">Happy Tails - Rehomed Pets</h2>
             <p class="section-subtitle">Meet some of our success stories!</p>
             <div class="rehomed-grid" id="rehomedGrid">
-                <!-- Rehomed pets will be dynamically loaded here -->
             </div>
         </div>
     </section>
 
-    <!-- Footer -->
     <footer id="contact" class="footer">
         <div class="container footer-container">
             <div class="footer-section">
@@ -137,7 +130,6 @@
         </div>
     </footer>
 
-    <!-- Login Modal -->
     <div id="loginModal" class="modal">
         <div class="modal-content">
             <span class="close" data-modal="loginModal">&times;</span>
@@ -158,7 +150,6 @@
         </div>
     </div>
 
-    <!-- Signup Modal -->
     <div id="signupModal" class="modal">
         <div class="modal-content">
             <span class="close" data-modal="signupModal">&times;</span>
@@ -174,7 +165,6 @@
                     <input type="email" id="signupEmail" required>
                 </div>
                 <div class="form-group">
-                    <!-- Phone and address removed from signup per request -->
                 </div>
                 <div class="form-group">
                     <label for="signupPassword">Password</label>
@@ -190,17 +180,14 @@
         </div>
     </div>
 
-    <!-- Pet Profile Modal -->
     <div id="petProfileModal" class="modal">
         <div class="modal-content modal-large">
             <span class="close" data-modal="petProfileModal">&times;</span>
             <div id="petProfileContent">
-                <!-- Pet profile details will be loaded here -->
             </div>
         </div>
     </div>
 
-    <!-- Adoption Form Modal -->
     <div id="adoptionFormModal" class="modal">
         <div class="modal-content modal-large">
             <span class="close" data-modal="adoptionFormModal">&times;</span>
@@ -260,7 +247,6 @@
         </div>
     </div>
 
-    <!-- Message Modal (used for success/error/info messages) -->
     <div id="messageModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="messageModalTitle" aria-describedby="messageModalText">
         <div class="modal-content">
             <span class="close" data-modal="messageModal">&times;</span>
@@ -273,7 +259,6 @@
         </div>
     </div>
 
-    <!-- Notifications Modal -->
     <div id="notifModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="notifModalTitle">
         <div class="modal-content modal-large">
             <span class="close" data-modal="notifModal">&times;</span>

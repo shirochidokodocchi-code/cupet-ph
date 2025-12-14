@@ -49,6 +49,49 @@ body {
 /* Ensure main content (.container) sits above the decorative pattern */
 .container { position: relative; z-index: 1; }
 
+/* Profile page styles */
+#profile {
+    background: var(--card-background);
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: var(--shadow);
+    max-width: 760px;
+    margin: 24px auto;
+}
+
+#profile p { margin-bottom: 10px; color: var(--dark-color); }
+
+.profile-header {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.profile-avatar {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 20px;
+    box-shadow: var(--shadow-lg);
+}
+
+.profile-meta { flex: 1; }
+
+#applications { max-width: 760px; margin: 24px auto; }
+
+#applications-list { background: var(--card-background); padding: 14px; border-radius: 12px; box-shadow: var(--shadow); }
+
+.app-item { padding: 10px 8px; border-bottom: 1px solid rgba(0,0,0,0.04); }
+.app-item:last-child { border-bottom: none; }
+.app-item .muted { color: #777; font-size: 13px; margin-left: 8px; }
+
 /* Dark theme removed - site uses single theme */
 
 /* Navigation */
@@ -65,6 +108,29 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+}
+
+/* Profile avatar in nav */
+.profile-btn { display: inline-flex; align-items: center; justify-content: center; }
+.avatar-circle {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(255,107,107,0.12), rgba(78,205,196,0.12));
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    color: var(--dark-color);
+    font-size: 16px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+}
+.profile-btn:hover .avatar-circle { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0,0,0,0.12); }
+
+/* Ensure disabled/aria-disabled profile button is non-interactive */
+.profile-btn[aria-disabled="true"] {
+    pointer-events: none;
+    cursor: default;
 }
 
 .logo {
@@ -704,6 +770,29 @@ body {
     outline: none;
     border-color: var(--primary-color);
 }
+
+/* Override: use requested green highlight for input focus */
+.form-group input:focus,
+.form-group textarea:focus,
+.form-group select:focus {
+    border-color: #AFE1AF; /* requested green */
+    box-shadow: 0 0 0 4px rgba(175,225,175,0.16);
+}
+
+/* Override browser invalid focus styles: keep focus green unless field is explicitly marked invalid */
+.form-group input:focus:invalid,
+.form-group textarea:focus:invalid,
+.form-group select:focus:invalid {
+    border-color: #AFE1AF !important;
+    box-shadow: 0 0 0 4px rgba(175,225,175,0.16) !important;
+}
+
+.input-invalid {
+    border-color: #c04646 !important; /* red when input marked invalid */
+    box-shadow: 0 0 0 4px rgba(192,70,70,0.08) !important;
+}
+
+.field-error { color: #c04646; }
 
 .form-switch {
     text-align: center;

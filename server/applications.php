@@ -20,8 +20,8 @@ $method = $_SERVER['REQUEST_METHOD'];
 
 // Allow GET for admins to list applications
 if ($method === 'GET') {
-    // admin only
-    if (!isset($_SESSION['user_id']) || empty($_SESSION['is_admin'])) {
+    // Require admin role
+    if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] !== 'admin' : true)) {
         http_response_code(403);
         echo json_encode(['success' => false, 'error' => 'Forbidden: admin only']);
         exit;
@@ -49,7 +49,7 @@ if ($method === 'GET') {
         exit;
     }
     if (count($params) > 0) {
-        // build types
+        // build types  
         $types = '';
         foreach ($params as $p) { $types .= is_int($p) ? 'i' : 's'; }
         $stmt->bind_param($types, ...$params);
@@ -73,8 +73,8 @@ $input = json_decode(file_get_contents('php://input'), true) ?? [];
 $action = $input['action'] ?? '';
 
 if ($action === 'update_status') {
-    // admin-only
-    if (!isset($_SESSION['user_id']) || empty($_SESSION['is_admin'])) {
+    // Require admin role to update application status
+    if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] !== 'admin' : true)) {
         http_response_code(403);
         echo json_encode(['success' => false, 'error' => 'Forbidden: admin only']);
         exit;
@@ -86,17 +86,15 @@ if ($action === 'update_status') {
         echo json_encode(['success' => false, 'error' => 'Invalid input']);
         exit;
     }
-    // ensure applications table exists
     $res = $mysqli->query("SHOW TABLES LIKE 'applications'");
     if (!$res || $res->num_rows === 0) {
         http_response_code(500);
         echo json_encode(['success' => false, 'error' => 'Applications table is not available']);
         exit;
     }
-    // perform update inside transaction and update pet status if linked
     $mysqli->begin_transaction();
     try {
-        // fetch pet_id for this application
+
         $q = $mysqli->prepare('SELECT pet_id FROM applications WHERE id = ? FOR UPDATE');
         $q->bind_param('i', $appId);
         $q->execute();
@@ -112,13 +110,11 @@ if ($action === 'update_status') {
 
         if ($pet_id) {
             if ($status === 'accepted') {
-                // set pet status to adopted and record adopted date
-                $upd = $mysqli->prepare("UPDATE pets SET status = 'adopted', adopted_date = CURDATE() WHERE id = ?");
+                $upd = $mysqli->prepare("UPDATE pets SET status = 'rehomed', adopted_date = CURDATE() WHERE id = ?");
                 $upd->bind_param('i', $pet_id);
                 if (!$upd->execute()) throw new Exception('Failed to update pet status');
                 $upd->close();
             } elseif ($status === 'rejected' || $status === 'reviewed') {
-                // return pet to available and clear adopted date
                 $upd = $mysqli->prepare("UPDATE pets SET status = 'available', adopted_date = NULL WHERE id = ?");
                 $upd->bind_param('i', $pet_id);
                 if (!$upd->execute()) throw new Exception('Failed to update pet status');
@@ -136,9 +132,7 @@ if ($action === 'update_status') {
     exit;
 }
 
-// Create a new application (public)
 if ($action === 'create' || $action === '') {
-    // ensure applications table exists
     $res = $mysqli->query("SHOW TABLES LIKE 'applications'");
     if (!$res || $res->num_rows === 0) {
         http_response_code(500);
@@ -146,7 +140,6 @@ if ($action === 'create' || $action === '') {
         exit;
     }
 
-    // map inputs (allow both camelCase and snake_case keys)
     $pet_id = isset($input['petId']) ? intval($input['petId']) : (isset($input['pet_id']) ? intval($input['pet_id']) : null);
     $pet_name = trim($input['petName'] ?? $input['pet_name'] ?? '');
     $adopter_name = trim($input['adopter_name'] ?? $input['name'] ?? $input['adopterName'] ?? '');
@@ -167,9 +160,18 @@ if ($action === 'create' || $action === '') {
         echo json_encode(['success' => false, 'error' => 'Name and email are required']);
         exit;
     }
+    if ($adopter_phone !== '') {
+        $phone_digits = preg_replace('/\D+/', '', $adopter_phone);
+        $len = strlen($phone_digits);
+        if ($len < 11 || $len > 12) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Phone number must contain 11 to 12 digits']);
+            exit;
+        }
+        $adopter_phone = $phone_digits;
+    }
 
     $user_id = isset($_SESSION['user_id']) ? intval($_SESSION['user_id']) : null;
-    // normalize some values
     if ($has_pets === null) $has_pets = 0;
     if ($pet_id === null) $pet_id = null;
     $status = 'pending';

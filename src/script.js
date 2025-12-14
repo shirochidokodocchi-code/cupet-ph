@@ -105,6 +105,11 @@ document.addEventListener('DOMContentLoaded', function() {
     loadPets();
     setupModalHandlers();
     setupAuthHandlers();
+    // clear inline phone error when user types
+    const phoneEl = document.getElementById('adopterPhone');
+    if (phoneEl) {
+        phoneEl.addEventListener('input', function() { clearFieldError('adopterPhone'); });
+    }
     if (isFileProtocol) {
         // Inform the developer/user that PHP endpoints won't work over file://
         const banner = document.createElement('div');
@@ -501,14 +506,14 @@ async function handleLogin(email, password) {
             } catch (e) {
                 // fall back to minimal info if checkSession fails
                 isLoggedIn = true;
-                currentUser = { email: email, name: body.user.full_name || email.split('@')[0], id: body.user.id, is_admin: body.user.is_admin ? true : false, phone: body.user.phone || '', address: body.user.address || '' };
+                currentUser = { email: email, name: body.user.full_name || email.split('@')[0], id: body.user.id, role: body.user.role || 'member', phone: body.user.phone || '', address: body.user.address || '' };
             }
             closeAllModals();
             document.getElementById('loginForm').reset();
             // Welcome message (use modal instead of alert)
             showMessage(`Welcome, ${currentUser && currentUser.name ? currentUser.name : email.split('@')[0]}!`, 'Welcome');
             // If user is admin, redirect to admin UI
-            if (currentUser && currentUser.is_admin) {
+            if (currentUser && currentUser.role === 'admin') {
                 // small delay so message is visible
                 setTimeout(() => { window.location.href = 'admin.html'; }, 600);
             }
@@ -545,36 +550,64 @@ async function handleLogout() {
 }
 
 function updateUIForAuth() {
+    const loginBtn = document.getElementById('loginBtn');
+    const signupBtn = document.getElementById('signupBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const adminBtn = document.getElementById('adminPanelBtn');
+    const profileBtn = document.getElementById('profileBtn');
+    const avatar = document.getElementById('avatarCircle');
+
     if (isLoggedIn) {
-        document.getElementById('loginBtn').style.display = 'none';
-        document.getElementById('signupBtn').style.display = 'none';
-        document.getElementById('logoutBtn').style.display = 'block';
-        const display = document.getElementById('userDisplay');
-        const nameEl = document.getElementById('userName');
-        const adminBtn = document.getElementById('adminPanelBtn');
-        if (display && nameEl) {
-            nameEl.textContent = currentUser && currentUser.name ? currentUser.name : '';
-            display.style.display = 'inline-block';
-        }
-        if (adminBtn) {
-            if (currentUser && currentUser.is_admin) {
-                adminBtn.style.display = 'inline-block';
-            } else {
-                adminBtn.style.display = 'none';
+        if (loginBtn) loginBtn.style.display = 'none';
+        if (signupBtn) signupBtn.style.display = 'none';
+        if (logoutBtn) logoutBtn.style.display = 'block';
+
+        if (profileBtn && avatar) {
+            const name = currentUser && currentUser.name ? String(currentUser.name).trim() : '';
+            const initial = name ? name.charAt(0).toUpperCase() : '';
+            avatar.textContent = initial;
+            profileBtn.style.display = 'inline-flex';
+            // Make the top-nav profile avatar non-clickable by removing any click handler
+            // and indicating disabled state for accessibility. Also add a defensive
+            // click listener that prevents navigation in case other handlers exist.
+            try { profileBtn.onclick = null; } catch (e) {}
+            profileBtn.style.cursor = 'default';
+            profileBtn.setAttribute('aria-disabled', 'true');
+            // add one-time defensive click blocker
+            if (!profileBtn.dataset.noClickHandler) {
+                profileBtn.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    return false;
+                }, true);
+                profileBtn.dataset.noClickHandler = '1';
             }
         }
+
+        if (adminBtn) {
+            if (currentUser && currentUser.role === 'admin') adminBtn.style.display = 'inline-block';
+            else adminBtn.style.display = 'none';
+        }
     } else {
-        document.getElementById('loginBtn').style.display = 'block';
-        document.getElementById('signupBtn').style.display = 'block';
-        document.getElementById('logoutBtn').style.display = 'none';
-        const display = document.getElementById('userDisplay');
-        if (display) display.style.display = 'none';
-        const adminBtn = document.getElementById('adminPanelBtn');
+        if (loginBtn) loginBtn.style.display = 'block';
+        if (signupBtn) signupBtn.style.display = 'block';
+        if (logoutBtn) logoutBtn.style.display = 'none';
+        if (profileBtn) profileBtn.style.display = 'none';
         if (adminBtn) adminBtn.style.display = 'none';
     }
 }
 
 async function handleSignup(full_name, email, password, phone = '', address = '') {
+    // Validate phone if provided
+    try {
+        const phoneDigits = (phone || '').replace(/\D/g, '');
+        if (phoneDigits.length > 0 && (phoneDigits.length < 11 || phoneDigits.length > 12)) {
+            showFormError('signupError', 'Phone number must contain between 11 and 12 digits');
+            return;
+        }
+        phone = phoneDigits || '';
+    } catch (e) {}
+
     try {
         const { ok, body } = await postJSON('signup.php', { full_name, email, password, phone, address });
         if (ok && body.success) {
@@ -596,7 +629,7 @@ async function checkSession() {
         if (res.ok) {
             const body = await res.json();
             isLoggedIn = true;
-            currentUser = { id: body.user.id, name: body.user.full_name, is_admin: body.user.is_admin ? true : false, email: body.user.email || '', phone: body.user.phone || '', address: body.user.address || '' };
+            currentUser = { id: body.user.id, name: body.user.full_name, role: body.user.role || 'member', email: body.user.email || '', phone: body.user.phone || '', address: body.user.address || '' };
         } else {
             isLoggedIn = false;
             currentUser = null;
@@ -628,6 +661,19 @@ function setupAdoptionForm() {
             experience: document.getElementById('experience').value,
             reason: document.getElementById('reason').value
         };
+        // Validate phone if provided: digits-only length must be between 11 and 12
+        try {
+            const phoneDigits = (formData.phone || '').replace(/\D/g, '');
+            if (phoneDigits.length > 0 && (phoneDigits.length < 11 || phoneDigits.length > 12)) {
+                showFieldError('adopterPhone', 'Phone number must contain between 11 and 12 digits.');
+                return;
+            }
+            // normalize phone to digits-only before sending
+            formData.phone = phoneDigits || '';
+            clearFieldError('adopterPhone');
+        } catch (e) {
+            // ignore and continue
+        }
         
         // submit to server
         (async () => {
@@ -722,6 +768,37 @@ function applyUserProfileToAdoptionForm() {
     } catch (e) {
         // ignore any DOM issues
     }
+}
+
+// Show an inline field-specific error next to an input.
+function showFieldError(fieldId, message) {
+    const field = document.getElementById(fieldId);
+    if (!field) return;
+    const errId = fieldId + 'Error';
+    let err = document.getElementById(errId);
+    if (!err) {
+        err = document.createElement('div');
+        err.id = errId;
+        err.className = 'field-error';
+        err.style.color = '#c04646';
+        err.style.fontSize = '13px';
+        err.style.marginTop = '6px';
+        // insert after the field
+        if (field.parentNode) {
+            if (field.nextSibling) field.parentNode.insertBefore(err, field.nextSibling);
+            else field.parentNode.appendChild(err);
+        }
+    }
+    err.textContent = message;
+    field.classList.add('input-invalid');
+}
+
+function clearFieldError(fieldId) {
+    const field = document.getElementById(fieldId);
+    if (!field) return;
+    const err = document.getElementById(fieldId + 'Error');
+    if (err && err.parentNode) err.parentNode.removeChild(err);
+    field.classList.remove('input-invalid');
 }
 
 function renderNotificationsModal() {

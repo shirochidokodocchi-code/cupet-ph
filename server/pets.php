@@ -27,8 +27,8 @@ if ($method === 'GET') {
     exit;
 }
 
-// For POST operations (create/delete) require admin
-if (!isset($_SESSION['user_id']) || empty($_SESSION['is_admin'])) {
+// For POST operations (create/delete) require admin role
+if (!isset($_SESSION['user_id']) || (isset($_SESSION['role']) ? $_SESSION['role'] !== 'admin' : true)) {
     http_response_code(403);
     echo json_encode(['error' => 'Forbidden: admin only']);
     exit;

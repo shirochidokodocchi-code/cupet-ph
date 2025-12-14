@@ -1,10 +1,10 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
-// Simple signup endpoint for XAMPP (MySQL). Place this in your htdocs or project folder.
+
 
 $dbHost = '127.0.0.1';
 $dbUser = 'root';
-$dbPass = ''; // change if you have a password
+$dbPass = '';
 $dbName = 'cupet_ph';
 
 $mysqli = new mysqli($dbHost, $dbUser, $dbPass, $dbName);
@@ -25,7 +25,7 @@ if (!$full_name || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($passwor
     exit;
 }
 
-// Check if email already exists
+
 $stmt = $mysqli->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
 $stmt->bind_param('s', $email);
 $stmt->execute();
@@ -39,14 +39,18 @@ $stmt->close();
 
 $password_hash = password_hash($password, PASSWORD_DEFAULT);
 
-// Insert only the required columns (phone/address are optional and not collected from signup form)
-$stmt = $mysqli->prepare('INSERT INTO users (full_name, email, password_hash) VALUES (?, ?, ?)');
+
+$default_role = 'member';
+
+
+$stmt = $mysqli->prepare('INSERT INTO users (full_name, email, password_hash, role) VALUES (?, ?, ?, ?)');
 if (!$stmt) {
     http_response_code(500);
     echo json_encode(['error' => 'Prepare failed']);
     exit;
 }
-$stmt->bind_param('sss', $full_name, $email, $password_hash);
+
+$stmt->bind_param('ssss', $full_name, $email, $password_hash, $default_role);
 if ($stmt->execute()) {
     http_response_code(201);
     echo json_encode(['success' => true, 'message' => 'User registered']);

@@ -1,4 +1,3 @@
-// Theme toggle: supports light and dark modes and persists preference in localStorage
 (function() {
     const THEME_KEY = 'cupet_theme';
     let btn = null;
@@ -36,9 +35,7 @@
         saveTheme(next);
     }
 
-    // Init
     document.addEventListener('DOMContentLoaded', () => {
-        // Query the button after DOM is ready
         btn = document.getElementById('themeToggle');
 
         const saved = getSavedTheme();
@@ -49,7 +46,6 @@
         }
 
         if (btn) {
-            // Make the whole button toggle on click and also allow keyboard activation
             btn.addEventListener('click', toggleTheme);
             btn.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleTheme(); } });
         }

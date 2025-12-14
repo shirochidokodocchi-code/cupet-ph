@@ -500,25 +500,19 @@ async function handleLogin(email, password) {
     try {
         const { status, ok, body } = await postJSON('login.php', { email, password });
         if (ok && body.success) {
-            // Refresh session/profile from server to get full profile fields
             try {
                 await checkSession();
             } catch (e) {
-                // fall back to minimal info if checkSession fails
                 isLoggedIn = true;
                 currentUser = { email: email, name: body.user.full_name || email.split('@')[0], id: body.user.id, role: body.user.role || 'member', phone: body.user.phone || '', address: body.user.address || '' };
             }
             closeAllModals();
             document.getElementById('loginForm').reset();
-            // Welcome message (use modal instead of alert)
             showMessage(`Welcome, ${currentUser && currentUser.name ? currentUser.name : email.split('@')[0]}!`, 'Welcome');
-            // If user is admin, redirect to admin UI
             if (currentUser && currentUser.role === 'admin') {
-                // small delay so message is visible
                 setTimeout(() => { window.location.href = 'admin.html'; }, 600);
             }
             if (typeof fetchNotifications === 'function') fetchNotifications();
-            // Prefill adoption form inputs from returned profile when possible
             try { applyUserProfileToAdoptionForm(); } catch(e){}
         } else {
             showFormError('loginError', body.error || 'Login failed');
@@ -533,19 +527,17 @@ async function handleLogout() {
     try {
         await fetch(API_ROOT + 'logout.php', { method: 'POST', credentials: 'include' });
     } catch (e) {
-        // ignore
     }
     isLoggedIn = false;
     currentUser = null;
     updateUIForAuth();
-    // Clear user notifications and hide notification UI
     try {
         window.__cupet_notifications = [];
         const btn = document.getElementById('notifBtn');
         const badge = document.getElementById('notifCount');
         if (badge) { badge.style.display = 'none'; badge.textContent = '' }
         if (btn) btn.style.display = 'none';
-    } catch (e) { /* ignore */ }
+    } catch (e) { }
     showMessage('You have been logged out successfully.', 'Logged Out');
 }
 
@@ -567,13 +559,9 @@ function updateUIForAuth() {
             const initial = name ? name.charAt(0).toUpperCase() : '';
             avatar.textContent = initial;
             profileBtn.style.display = 'inline-flex';
-            // Make the top-nav profile avatar non-clickable by removing any click handler
-            // and indicating disabled state for accessibility. Also add a defensive
-            // click listener that prevents navigation in case other handlers exist.
             try { profileBtn.onclick = null; } catch (e) {}
             profileBtn.style.cursor = 'default';
             profileBtn.setAttribute('aria-disabled', 'true');
-            // add one-time defensive click blocker
             if (!profileBtn.dataset.noClickHandler) {
                 profileBtn.addEventListener('click', function(e) {
                     e.preventDefault();
@@ -598,7 +586,6 @@ function updateUIForAuth() {
 }
 
 async function handleSignup(full_name, email, password, phone = '', address = '') {
-    // Validate phone if provided
     try {
         const phoneDigits = (phone || '').replace(/\D/g, '');
         if (phoneDigits.length > 0 && (phoneDigits.length < 11 || phoneDigits.length > 12)) {
@@ -611,7 +598,6 @@ async function handleSignup(full_name, email, password, phone = '', address = ''
     try {
         const { ok, body } = await postJSON('signup.php', { full_name, email, password, phone, address });
         if (ok && body.success) {
-            // Auto-login after signup
             await handleLogin(email, password);
         } else {
             showFormError('signupError', body.error || 'Signup failed');
@@ -622,7 +608,6 @@ async function handleSignup(full_name, email, password, phone = '', address = ''
     }
 }
 
-// Check current session on load
 async function checkSession() {
     try {
         const res = await fetch(API_ROOT + 'me.php', { credentials: 'include' });
@@ -639,11 +624,9 @@ async function checkSession() {
         currentUser = null;
     }
     updateUIForAuth();
-    // If we have profile fields, apply them to the adoption form inputs so users see prefills
     if (isLoggedIn) try { applyUserProfileToAdoptionForm(); } catch(e){}
 }
 
-// Adoption Form Handler
 function setupAdoptionForm() {
     document.getElementById('adoptionForm').addEventListener('submit', function(e) {
         e.preventDefault();
@@ -661,21 +644,16 @@ function setupAdoptionForm() {
             experience: document.getElementById('experience').value,
             reason: document.getElementById('reason').value
         };
-        // Validate phone if provided: digits-only length must be between 11 and 12
         try {
             const phoneDigits = (formData.phone || '').replace(/\D/g, '');
             if (phoneDigits.length > 0 && (phoneDigits.length < 11 || phoneDigits.length > 12)) {
                 showFieldError('adopterPhone', 'Phone number must contain between 11 and 12 digits.');
                 return;
             }
-            // normalize phone to digits-only before sending
             formData.phone = phoneDigits || '';
             clearFieldError('adopterPhone');
         } catch (e) {
-            // ignore and continue
         }
-        
-        // submit to server
         (async () => {
             try {
                 const payload = {
@@ -696,10 +674,8 @@ function setupAdoptionForm() {
                 if (ok && body.success) {
                     closeAllModals();
                     showMessage(`Thank you for your interest in adopting ${payload.petName}! Your application was submitted.`, 'Application Received');
-                    // reset form
                     this.reset();
                     selectedPetForAdoption = null;
-                    // optionally refresh notifications for the user
                     if (typeof fetchNotifications === 'function') fetchNotifications();
                 } else {
                     showMessage(body.error || 'Failed to submit application', 'Error');
@@ -712,17 +688,14 @@ function setupAdoptionForm() {
     });
 }
 
-// Notifications: fetch and show badge
 async function fetchNotifications() {
     if (!currentUser) {
-        // ensure UI cleared when there is no current user
         try { window.__cupet_notifications = []; const btn = document.getElementById('notifBtn'); const badge = document.getElementById('notifCount'); if (badge) badge.style.display = 'none'; if (btn) btn.style.display = 'none'; } catch(e){}
         return;
     }
     try {
         const res = await fetch(API_ROOT + 'notifications.php', { credentials: 'include' });
         if (!res.ok) {
-            // If session expired or user is unauthenticated, clear notifications UI
             if (res.status === 401) {
                 window.__cupet_notifications = [];
                 const btn = document.getElementById('notifBtn');
@@ -740,8 +713,6 @@ async function fetchNotifications() {
         if (list.length > 0) {
             if (btn) btn.style.display = '';
             if (badge) { badge.style.display = ''; badge.textContent = String(list.length); }
-            // store the latest notifications in memory for modal rendering
-            window.__cupet_notifications = list;
         } else {
             if (badge) badge.style.display = 'none';
             if (btn) btn.style.display = 'none';
@@ -751,8 +722,6 @@ async function fetchNotifications() {
         console.error(e);
     }
 }
-
-// Prefill adoption form inputs from the currently-logged-in user's profile when available
 function applyUserProfileToAdoptionForm() {
     try {
         if (!currentUser) return;
@@ -760,17 +729,14 @@ function applyUserProfileToAdoptionForm() {
         const emailEl = document.getElementById('adopterEmail');
         const phoneEl = document.getElementById('adopterPhone');
         const addressEl = document.getElementById('adopterAddress');
-        // Overwrite fields so logged-in user's profile always appears in the form
         if (nameEl) nameEl.value = currentUser.name || '';
         if (emailEl) emailEl.value = currentUser.email || '';
         if (phoneEl) phoneEl.value = currentUser.phone || '';
         if (addressEl) addressEl.value = currentUser.address || '';
     } catch (e) {
-        // ignore any DOM issues
     }
 }
 
-// Show an inline field-specific error next to an input.
 function showFieldError(fieldId, message) {
     const field = document.getElementById(fieldId);
     if (!field) return;
@@ -783,7 +749,6 @@ function showFieldError(fieldId, message) {
         err.style.color = '#c04646';
         err.style.fontSize = '13px';
         err.style.marginTop = '6px';
-        // insert after the field
         if (field.parentNode) {
             if (field.nextSibling) field.parentNode.insertBefore(err, field.nextSibling);
             else field.parentNode.appendChild(err);
@@ -821,7 +786,6 @@ function renderNotificationsModal() {
             try {
                 const res = await postJSON('notifications.php', { action: 'mark_seen', application_id: Number(btn.getAttribute('data-app-id')) });
                 if (res.ok && res.body.success) {
-                    // remove from local list
                     window.__cupet_notifications = (window.__cupet_notifications || []).filter(x => x.id !== Number(btn.getAttribute('data-app-id')));
                     renderNotificationsModal();
                     fetchNotifications();
@@ -833,7 +797,6 @@ function renderNotificationsModal() {
     });
 }
 
-// hook notification button and mark all
 document.addEventListener('DOMContentLoaded', () => {
     const notifBtn = document.getElementById('notifBtn');
     if (notifBtn) notifBtn.addEventListener('click', () => {
@@ -853,6 +816,5 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         } catch (e) { console.error(e); }
     });
-    // fetch notifications after session check completes (small delay)
     setTimeout(() => { if (currentUser) fetchNotifications(); }, 400);
 });

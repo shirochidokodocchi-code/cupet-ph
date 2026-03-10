@@ -29,9 +29,6 @@ body {
     background-color: var(--background);
 }
 
-/* Subtle repeating paw pattern behind the page content */
-/* Decorative paw elements are created dynamically by JS so we can place them randomly
-   and avoid the header/footer. Each paw is absolutely positioned and pointer-events:none. */
 .paw-deco {
     position: fixed;
     width: 64px;
@@ -92,8 +89,6 @@ body {
 .app-item:last-child { border-bottom: none; }
 .app-item .muted { color: #777; font-size: 13px; margin-left: 8px; }
 
-/* Dark theme removed - site uses single theme */
-
 /* Navigation */
 .navbar {
     background: var(--card-background);
@@ -127,7 +122,6 @@ body {
 }
 .profile-btn:hover .avatar-circle { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(0,0,0,0.12); }
 
-/* Ensure disabled/aria-disabled profile button is non-interactive */
 .profile-btn[aria-disabled="true"] {
     pointer-events: none;
     cursor: default;
@@ -190,10 +184,6 @@ body {
     transition: all 0.3s;
 }
 
-/* Theme toggle (pill switch) */
-/* Theme toggle removed - no runtime theme switch */
-
-/* Ensure text and links adapt to variable-driven color */
 .brand-name, .nav-menu a, .footer-section a { color: var(--text-color); }
 .btn-login { color: var(--primary-color); border-color: var(--primary-color); }
 
